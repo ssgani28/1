@@ -41,7 +41,7 @@ const TAU = Math.PI * 2;
 
 // ---------------- layout ----------------
 const IND = V(-0.55, 2.35, -0.38);   // indoor unit centre (back face on the wall at z = -0.5)
-const OUT = V(1.25, 0.08, -0.12);    // outdoor unit origin: bottom centre, on its pad
+const OUT = V(1.0, 1.0, -0.12);      // outdoor unit origin: bottom centre, standing on the wall ledge
 const I = (x, y, z) => V(IND.x + x, IND.y + y, IND.z + z);
 const U = (x, y, z) => V(OUT.x + x, OUT.y + y, OUT.z + z);
 const COMP = { x: 0.29, z: -0.02, r: 0.068 };   // rotary compressor (outdoor local)
@@ -70,25 +70,25 @@ const spin = (t, t0, ramp, w) => (t <= t0 ? 0 : t < t0 + ramp ? (w * (t - t0) **
 
 // camera keyframes (world): [t, position, look-at, fov]
 const camKeys = [
-  [0.0, [-0.75, 1.55, 3.35], [-0.75, 1.78, -0.2], 46],
-  [2.8, [-0.72, 1.72, 2.8], [-0.7, 1.95, -0.3], 44],
-  [4.9, [-0.5, 2.32, 1.05], [-0.55, 2.3, -0.38], 40],
-  [5.4, [-0.5, 2.32, 1.05], [-0.55, 2.3, -0.38], 40],
-  [7.2, [2.7, 2.75, 8.3], [0.35, 0.75, -0.3], 40],
-  [12.6, [1.7, 2.65, 8.7], [0.35, 0.75, -0.3], 40],
-  [14.2, [-1.62, 2.55, 0.62], [-0.52, 2.27, -0.36], 40],
-  [22.6, [-1.5, 2.6, 0.75], [-0.5, 2.26, -0.36], 40],
-  [23.6, [-0.05, 2.55, 0.75], [0.15, 2.28, -0.45], 46],
-  [24.8, [1.15, 1.75, 1.05], [0.55, 1.2, -0.43], 46],
-  [26.2, [2.05, 0.8, 0.95], [1.55, 0.3, -0.15], 42],
-  [27.0, [1.82, 0.56, 0.36], [1.54, 0.17, -0.14], 36],
-  [31.6, [1.76, 0.6, 0.4], [1.54, 0.17, -0.14], 36],
-  [33.0, [0.25, 1.0, 1.85], [1.12, 0.38, -0.05], 42],
-  [41.6, [0.42, 1.05, 2.0], [1.12, 0.38, -0.05], 42],
-  [43.0, [1.66, 0.7, 0.42], [1.55, 0.53, -0.04], 30],
-  [48.6, [1.64, 0.72, 0.44], [1.55, 0.53, -0.04], 30],
-  [50.2, [2.7, 2.75, 8.3], [0.35, 0.75, -0.3], 40],
-  [60.0, [1.5, 2.6, 8.7], [0.35, 0.75, -0.3], 40],
+  [0.0, [-0.72, 1.62, 3.7], [-0.7, 1.78, -0.25], 48],
+  [2.8, [-0.7, 1.75, 3.25], [-0.68, 1.95, -0.3], 46],
+  [4.9, [-0.5, 2.32, 1.15], [-0.55, 2.3, -0.38], 40],
+  [5.4, [-0.5, 2.32, 1.15], [-0.55, 2.3, -0.38], 40],
+  [7.2, [1.25, 2.65, 7.4], [0.3, 1.5, -0.3], 38],
+  [12.6, [0.75, 2.6, 7.6], [0.3, 1.5, -0.3], 38],
+  [14.2, [-2.05, 2.72, 0.95], [-0.42, 2.2, -0.38], 36],
+  [22.6, [-1.95, 2.76, 1.05], [-0.42, 2.19, -0.38], 36],
+  [23.6, [-0.05, 2.6, 0.9], [0.15, 2.28, -0.45], 46],
+  [24.8, [1.0, 2.05, 1.1], [0.55, 1.65, -0.43], 46],
+  [26.2, [1.8, 1.72, 0.95], [1.3, 1.22, -0.15], 42],
+  [27.0, [1.52, 1.84, 1.08], [1.29, 1.18, 0.18], 34],
+  [31.6, [1.46, 1.86, 1.12], [1.29, 1.18, 0.18], 34],
+  [33.0, [0.0, 1.92, 1.95], [0.87, 1.3, -0.05], 42],
+  [41.6, [0.15, 1.96, 2.1], [0.87, 1.3, -0.05], 42],
+  [43.0, [1.47, 1.72, 0.66], [1.3, 1.45, -0.04], 30],
+  [48.6, [1.45, 1.74, 0.7], [1.3, 1.45, -0.04], 30],
+  [50.2, [1.3, 2.65, 7.4], [0.3, 1.5, -0.3], 38],
+  [60.0, [0.6, 2.6, 7.7], [0.3, 1.5, -0.3], 38],
 ];
 
 // ---------------- helpers ----------------
@@ -124,7 +124,7 @@ function makeArrows(streams, color, size) {
   const head = new THREE.ConeGeometry(0.2, 0.38, 14).translate(0, 0.31, 0);
   const geo = mergeGeometries([shaft, head]);
   const total = streams.reduce((n, s) => n + s.n, 0);
-  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), total);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), total);
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
   const base = new THREE.Color(color), col = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), Y = V(0, 1, 0);
@@ -140,10 +140,10 @@ function makeArrows(streams, color, size) {
         any = true;
         const p = s.curve.getPointAt(u), tg = s.curve.getTangentAt(u);
         q.setFromUnitVectors(Y, tg);
-        const z = size * (s.scale || 1) * (0.7 + 0.3 * fade);
+        const z = size * (s.scale || 1) * fade;
         m.compose(p, q, sc.set(z, z, z));
         mesh.setMatrixAt(k, m);
-        mesh.setColorAt(k, col.copy(base).multiplyScalar(fade));
+        mesh.setColorAt(k, col.copy(base));
       }
     }
     mesh.visible = any;
@@ -177,7 +177,7 @@ function buildLoop() {
   // EEV → liquid service valve (inside outdoor unit)
   add('low2p', [V(EEV.x + 0.038, EEV.y, EEV.z), U(0.39, 0.46, 0.08), U(0.39, 0.14, 0.08), U(0.43, 0.14, 0.08)], { r: 0.006 });
   // liquid line to the indoor unit: behind the outdoor unit, up the outside wall, through it, into the unit
-  add('low2p', [U(0.43, 0.14, 0.08), V(1.80, 0.22, -0.04), V(1.80, 0.22, -0.40), V(0.53, 0.22, -0.40), V(0.53, 2.24, -0.40), V(0.05, 2.24, -0.40), I(0.52, -0.11, -0.02)], { r: 0.0075, ins: 0.02 });
+  add('low2p', [U(0.43, 0.14, 0.08), V(1.55, 1.14, -0.04), V(1.55, 1.14, -0.40), V(0.53, 1.14, -0.40), V(0.53, 2.24, -0.40), V(0.05, 2.24, -0.40), I(0.52, -0.11, -0.02)], { r: 0.0075, ins: 0.02 });
   // into the evaporator's first row
   const r0 = EVAP_ROWS[0];
   add('low2p', [I(0.52, -0.11, -0.02), I(0.475, -0.11, -0.02), I(0.475, r0[0], r0[1]), I(0.44, r0[0], r0[1])], { r: 0.006 });
@@ -193,7 +193,7 @@ function buildLoop() {
   const r5 = EVAP_ROWS[5];
   add('suction', [I(0.44, r5[0], r5[1]), I(0.48, r5[0], r5[1]), I(0.48, -0.06, -0.08), I(0.52, -0.06, -0.08)], { r: 0.008 });
   // suction line back to the outdoor unit
-  add('suction', [I(0.52, -0.06, -0.08), V(0.05, 2.29, -0.46), V(0.58, 2.29, -0.46), V(0.58, 0.30, -0.46), V(1.86, 0.30, -0.46), V(1.86, 0.30, -0.12), U(0.43, 0.22, 0.0)], { r: 0.0085, ins: 0.024 });
+  add('suction', [I(0.52, -0.06, -0.08), V(0.05, 2.29, -0.46), V(0.58, 2.29, -0.46), V(0.58, 1.22, -0.46), V(1.61, 1.22, -0.46), V(1.61, 1.22, -0.12), U(0.43, 0.22, 0.0)], { r: 0.0085, ins: 0.024 });
   add('suction', [U(0.43, 0.22, 0.0), U(ACC.x, 0.22, 0.0), U(ACC.x, 0.36, 0.0), U(ACC.x, 0.36, ACC.z), U(ACC.x, 0.32, ACC.z)], { r: 0.008 });
   add('suction', [U(ACC.x, 0.32, ACC.z), U(ACC.x, 0.085, ACC.z)], null); // through the accumulator
   add('suction', [U(ACC.x, 0.085, ACC.z), U(ACC.x, 0.06, ACC.z), U(0.372, 0.06, COMP.z), U(0.372, 0.11, COMP.z), U(COMP.x + COMP.r, 0.11, COMP.z)], { r: 0.007 });
@@ -289,23 +289,23 @@ Shorts.run({
     { at: 3.1, to: 4.9, anchor: () => I(0.42, -0.06, 0.13), offset: [-80, 170], tone: 'cool', text: 'AC ON', sub: 'set to 24°C' },
     // components (numbered, as in the brief)
     { at: 8.4, to: 12.95, anchor: () => I(-0.25, 0.05, 0.05), offset: [-60, -190], tone: 'cool', raw: true, cls: 'num', text: '<b>1</b>Evaporator coil' },
-    { at: 9.2, to: 12.95, anchor: () => U(COMP.x, 0.22, 0.04), offset: [40, 260], tone: 'warn', raw: true, cls: 'num', text: '<b>2</b>Compressor' },
-    { at: 10.0, to: 12.95, anchor: () => U(-0.32, 0.52, -0.13), offset: [-70, -170], tone: 'warn', raw: true, cls: 'num', text: '<b>3</b>Condenser coil' },
-    { at: 10.8, to: 12.95, anchor: () => EEV, offset: [60, -120], tone: 'accent', raw: true, cls: 'num', text: '<b>4</b>Expansion valve' },
-    { at: 11.3, to: 12.95, anchor: () => V(0.53, 1.35, -0.42), offset: [-90, 40], tone: 'accent', raw: true, cls: 'num', text: '<b>5</b>Refrigerant pipes' },
-    { at: 11.8, to: 12.95, anchor: () => I(0.3, -0.04, -0.02), offset: [120, -100], tone: 'cool', raw: true, cls: 'num', text: '<b>6</b>Indoor fan' },
-    { at: 12.2, to: 12.95, anchor: () => U(-0.13, 0.33, 0.1), offset: [-80, 170], tone: 'cool', raw: true, cls: 'num', text: '<b>7</b>Outdoor fan' },
+    { at: 9.2, to: 12.95, anchor: () => U(COMP.x, 0.22, 0.04), offset: [70, 120], tone: 'warn', raw: true, cls: 'num', text: '<b>2</b>Compressor' },
+    { at: 10.0, to: 12.95, anchor: () => U(-0.32, 0.52, -0.13), offset: [-90, -40], tone: 'warn', raw: true, cls: 'num', text: '<b>3</b>Condenser coil' },
+    { at: 10.8, to: 12.95, anchor: () => EEV, offset: [70, -150], tone: 'accent', raw: true, cls: 'num', text: '<b>4</b>Expansion valve' },
+    { at: 11.3, to: 12.95, anchor: () => V(0.53, 1.95, -0.42), offset: [-110, -20], tone: 'accent', raw: true, cls: 'num', text: '<b>5</b>Refrigerant pipes' },
+    { at: 11.8, to: 12.95, anchor: () => I(0.3, -0.04, -0.02), offset: [140, -90], tone: 'cool', raw: true, cls: 'num', text: '<b>6</b>Indoor fan' },
+    { at: 12.2, to: 12.95, anchor: () => U(-0.13, 0.33, 0.1), offset: [-150, 120], tone: 'cool', raw: true, cls: 'num', text: '<b>7</b>Outdoor fan' },
     // evaporator
     { at: 13.5, to: 22.9, anchor: () => I(-0.5, 0.3, 0.2), offset: [-30, -150], tone: 'warn', raw: true, cls: 'readout', text: '<div class="title">Warm room air</div><div class="row"><span class="v hot">32°C</span></div>' },
     { at: 16.3, to: 22.9, anchor: () => I(-0.5, 0.03, 0.045), offset: [60, 240], tone: 'cool', raw: true, cls: 'readout', text: '<div class="title">Refrigerant</div><div class="row"><span class="v cold">5°C</span><span class="k">absorbing heat</span></div>' },
     { at: 19.7, to: 22.9, anchor: () => I(-0.5, -0.33, 0.42), offset: [70, 90], tone: 'cool', raw: true, cls: 'readout', text: '<div class="title">Cooled air</div><div class="row"><span class="v cold">14°C</span></div>' },
     // compressor
-    { at: 23.4, to: 26.4, anchor: () => V(0.58, 1.3, -0.46), offset: [70, -60], tone: 'cool', raw: true, cls: 'readout', text: '<div class="title">Low-pressure vapour</div><div class="row"><span class="v cold">9 bar · 10°C</span></div>' },
+    { at: 23.4, to: 26.4, anchor: () => V(0.58, 1.75, -0.46), offset: [70, -60], tone: 'cool', raw: true, cls: 'readout', text: '<div class="title">Low-pressure vapour</div><div class="row"><span class="v cold">9 bar · 10°C</span></div>' },
     { at: 26.9, to: 31.9, anchor: () => U(COMP.x, 0.3, COMP.z), offset: [-110, -330], tone: 'warn', raw: true, cls: 'readout',
       text: (t) => { const p = prog(t, 27.4, 31.2); return `<div class="title">Compressor</div><div class="row"><span class="k">Pressure</span><span class="v ${p > 0.5 ? 'hot' : 'cold'}">${Math.round(lerp(9, 27, p))} bar</span></div><div class="row"><span class="k">Temp</span><span class="v ${p > 0.5 ? 'hot' : 'cold'}">${Math.round(lerp(10, 70, p))}°C</span></div>`; } },
     // condenser
     { at: 32.3, to: 41.9, anchor: () => U(COND_A - 0.05, COND_LEVELS[0], COND_ZB), offset: [140, -170], tone: 'warn', raw: true, cls: 'readout', text: '<div class="title">Hot vapour in</div><div class="row"><span class="v hot">70°C</span></div>' },
-    { at: 34.2, to: 41.9, anchor: () => U(COND_A - 0.05, COND_LEVELS[5], COND_ZB), offset: [150, 140], tone: 'warn', raw: true, cls: 'readout', text: '<div class="title">Liquid out</div><div class="row"><span class="v hot">40°C</span></div>' },
+    { at: 34.2, to: 41.9, anchor: () => U(COND_A - 0.05, COND_LEVELS[5], COND_ZB), offset: [170, -30], tone: 'warn', raw: true, cls: 'readout', text: '<div class="title">Liquid out</div><div class="row"><span class="v hot">40°C</span></div>' },
     { at: 36.8, to: 41.9, anchor: () => U(-0.13, 0.42, 0.55), offset: [-160, -170], tone: 'accent', text: 'HEAT → OUTSIDE', sub: 'outdoor air 35°C → 45°C' },
     // expansion valve
     { at: 42.6, to: 48.9, anchor: () => U(0.235, 0.46, 0.08), offset: [-90, -250], tone: 'warn', text: 'HIGH PRESSURE', sub: 'warm liquid' },
@@ -315,7 +315,7 @@ Shorts.run({
     // full cycle
     { at: 49.6, to: 57.0, anchor: () => U(-0.2, 0.62, -0.13), offset: [-40, -200], tone: 'warn', text: 'HIGH-PRESSURE SIDE', sub: 'hot · releases heat' },
     { at: 49.6, to: 57.0, anchor: () => I(-0.3, 0.12, 0.0), offset: [-20, -170], tone: 'cool', text: 'LOW-PRESSURE SIDE', sub: 'cold · absorbs heat' },
-    { at: 50.0, to: 57.0, screen: [540, 1030], center: true, tone: 'accent', raw: true, cls: 'readout legend',
+    { at: 50.0, to: 57.0, screen: [540, 1085], center: true, tone: 'accent', raw: true, cls: 'readout legend',
       text: '<div class="row"><span><span style="color:#4cb3ff">●</span> Low-temp refrigerant</span></div><div class="row"><span><span style="color:#ff3b2f">●</span> High-temp refrigerant</span></div><div class="row"><span><span style="color:#ffa31a">●</span> Heat from your room</span></div>' },
   ],
 
@@ -331,16 +331,17 @@ Shorts.run({
     const studio = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0f141b, roughness: 1 }));
     studio.position.y = -0.1; studio.receiveShadow = true; scene.add(studio);
     const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; scene.add(b); return b; };
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.92 });
-    const plasterOut = new THREE.MeshStandardMaterial({ color: 0xb9b0a1, roughness: 0.95 });
-    const cutMat = new THREE.MeshStandardMaterial({ color: 0x7c4a3a, roughness: 0.95 });
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x5b4535, roughness: 0.62 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x6c675f, roughness: 0.92 });
+    const plasterOut = new THREE.MeshStandardMaterial({ color: 0x7a7266, roughness: 0.95 });
+    const cutMat = new THREE.MeshStandardMaterial({ color: 0x5c372c, roughness: 0.95 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x3f3128, roughness: 0.62 });
     const paving = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.95 });
     box(2.9, 0.1, 2.2, floorMat, -1.25, -0.05, 0.6);                           // room floor
     box(2.4, 0.08, 2.5, paving, 1.4, -0.06, 0.45);                              // outside paving
     box(3.15, 3.0, 0.25, [cutMat, cutMat, cutMat, wallMat, wallMat, wallMat], -1.125, 1.5, -0.625); // back wall
     box(0.25, 3.0, 1.3, [plasterOut, wallMat, cutMat, wallMat, cutMat, wallMat], 0.325, 1.5, -0.1);   // exterior wall, cut
-    box(0.95, 0.08, 0.45, mat.concrete(), OUT.x, 0.04, OUT.z);                  // outdoor pad
+    box(1.25, 0.1, 0.95, mat.concrete(), 1.07, OUT.y - 0.05, -0.15);           // concrete ledge (sunshade) on the wall
+    box(0.08, 0.5, 0.08, mat.darkSteel(), 1.5, OUT.y - 0.35, -0.55);           // ledge brace
     // sunny window on the back wall
     const sun = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.0), new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }));
     sun.position.set(-1.85, 1.7, -0.499); scene.add(sun);
@@ -452,14 +453,16 @@ Shorts.run({
     rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.09, 32).translate(0, 0.215, 0), mat.darkSteel()));
     const mark = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.008), new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false })); mark.position.set(0.015, 0.262, 0); rotor.add(mark);
     rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 12).translate(0, 0.19, 0), mat.steel()));
-    comp.add(ring(0.043, 0.064, 0.085, 0.118, mat.steel()));                  // pump cylinder block
-    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.03, 40), mat.steel()); roller.position.y = 0.1015; comp.add(roller);
-    const vane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.006), mat.darkSteel()); vane.position.y = 0.1015; comp.add(vane);
+    const pumpG = new THREE.Group(); pumpG.position.y = 0.1; comp.add(pumpG);   // rolling-piston pump, lifted out in scene 4
+    pumpG.add(ring(0.043, 0.064, -0.015, 0.018, mat.steel()));               // pump cylinder block
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.03, 40), mat.steel()); roller.position.y = 0.0015; pumpG.add(roller);
+    const vane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.006), mat.darkSteel()); vane.position.y = 0.0015; pumpG.add(vane);
+    const shaftStub = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 12), mat.steel()); pumpG.add(shaftStub);
     const chamberMat = new THREE.MeshBasicMaterial({ color: 0x4cb3ff, transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false });
     const suctionMat = new THREE.MeshBasicMaterial({ color: 0x2b7dff, transparent: true, opacity: 0.55, toneMapped: false, depthWrite: false });
-    o.chamber = new THREE.Mesh(new THREE.BufferGeometry(), chamberMat); o.chamber.renderOrder = 4; comp.add(o.chamber);
-    o.suctionPocket = new THREE.Mesh(new THREE.BufferGeometry(), suctionMat); o.suctionPocket.renderOrder = 4; comp.add(o.suctionPocket);
-    o.comp = { rotor, roller, vane, compShellMat };
+    o.chamber = new THREE.Mesh(new THREE.BufferGeometry(), chamberMat); o.chamber.renderOrder = 4; pumpG.add(o.chamber);
+    o.suctionPocket = new THREE.Mesh(new THREE.BufferGeometry(), suctionMat); o.suctionPocket.renderOrder = 4; pumpG.add(o.suctionPocket);
+    o.comp = { rotor, roller, vane, compShellMat, pumpG };
     const acc = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.085], [0.022, 0.088], [ACC.r, 0.105], [ACC.r, 0.295], [0.02, 0.315], [0, 0.32]].map(([r, y]) => new THREE.Vector2(r, y)), 32), compShellMat);
     acc.position.set(ACC.x, 0, ACC.z); OU.add(acc);
     // expansion valve: brass body, stepper coil, needle + orifice inside
@@ -516,8 +519,8 @@ Shorts.run({
     const curve = (pts) => new THREE.CatmullRomCurve3(pts);
     const inVis = (t) => Math.max(win(t, AC_ON + 0.4, 5.2, 0.4), win(t, 13.3, 23.0, 0.5), win(t, 49.3, 60, 0.5));
     const outVis = (t) => Math.max(win(t, AC_ON + 0.6, 5.2, 0.4), win(t, 19.2, 23.0, 0.5), win(t, 49.3, 60, 0.5));
-    const warmIn = [-0.32, 0.0, 0.32].map((x, i) => ({ curve: curve([I(x, -0.75, 0.75), I(x, -0.2, 0.5), I(x, 0.27, 0.22), I(x, 0.2, 0.06)]), n: 4, speed: 0.55, phase: i * 0.27, vis: inVis }));
-    const coolOut = [-0.3, 0.0, 0.3].map((x, i) => ({ curve: curve([I(x, -0.1, 0.02), I(x, -0.2, 0.12), I(x, -0.5, 0.55), I(x, -1.0, 1.0)]), n: 4, speed: 0.6, phase: i * 0.31, vis: outVis }));
+    const warmIn = [-0.32, 0.0, 0.32].map((x, i) => ({ curve: curve([I(x, -0.5, 0.55), I(x, -0.1, 0.42), I(x, 0.27, 0.2), I(x, 0.2, 0.06)]), n: 4, speed: 0.55, phase: i * 0.27, vis: inVis }));
+    const coolOut = [-0.3, 0.0, 0.3].map((x, i) => ({ curve: curve([I(x, -0.1, 0.02), I(x, -0.2, 0.12), I(x, -0.45, 0.45), I(x, -0.8, 0.8)]), n: 4, speed: 0.6, phase: i * 0.31, vis: outVis }));
     o.arrWarm = makeArrows(warmIn, 0xff3b2f, 0.085); scene.add(o.arrWarm);
     o.arrCool = makeArrows(coolOut, 0x3aa8ff, 0.085); scene.add(o.arrCool);
     // heat leaving the air into the evaporator (orange)
@@ -584,7 +587,7 @@ Shorts.run({
     o.out.casing.depthWrite = cut < 0.5;
     o.out.grilleMat.opacity = lerp(1, 0.35, cut);
     o.out.partition.material.opacity = lerp(1, 0.35, cut);
-    o.alu.opacity = lerp(1, 0.4, fv);
+    o.alu.opacity = lerp(1, 0.28, fv);
     o.alu.depthWrite = fv < 0.5;
     o.comp.compShellMat.opacity = lerp(1, 0.16, prog(t, 25.8, 26.8));
     o.comp.compShellMat.depthWrite = t < 26.3;
@@ -599,17 +602,20 @@ Shorts.run({
     o.comp.rotor.rotation.y = -crank;
     const Rb = 0.043, Rr = 0.031, e = Rb - Rr, phi = ((crank % TAU) + TAU) % TAU;
     const cx = e * Math.cos(phi), cz = e * Math.sin(phi);
-    o.comp.roller.position.set(cx, 0.1015, -cz);
+    o.comp.roller.position.set(cx, 0.0015, -cz);
     const vaneTip = cx + Math.sqrt(Rr * Rr - cz * cz);
-    o.comp.vane.position.set(vaneTip + 0.015, 0.1015, 0);
+    o.comp.vane.position.set(vaneTip + 0.015, 0.0015, 0);
     const rIn = (a) => { const dx = Math.cos(a), dz = Math.sin(a), dc = dx * cx + dz * cz; return dc + Math.sqrt(Math.max(0, Rr * Rr - e * e + dc * dc)); };
     const pocket = (a0, a1) => {
       const s = new THREE.Shape(), n = 28;
       for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * Rb, Math.sin(a) * Rb); }
       for (let i = n; i >= 0; i--) { const a = lerp(a0, a1, i / n), r = rIn(a); s.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-      return new THREE.ExtrudeGeometry(s, { depth: 0.028, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.0875, 0);
+      return new THREE.ExtrudeGeometry(s, { depth: 0.028, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.0125, 0);
     };
     const showPump = prog(t, 25.8, 26.8) * (1 - prog(t, 31.9, 32.6));
+    const lift = prog(t, 25.9, 27.0) * (1 - prog(t, 31.9, 32.8));
+    o.comp.pumpG.position.set(0, lerp(0.1, 0.25, lift), lerp(0, 0.35, lift));
+    o.comp.pumpG.scale.setScalar(lerp(1, 2.4, lift));
     o.chamber.visible = o.suctionPocket.visible = showPump > 0.01;
     if (o.chamber.visible) {
       o.chamber.geometry.dispose(); o.suctionPocket.geometry.dispose();
@@ -630,7 +636,7 @@ Shorts.run({
     o.particles.visible = fv > 0.01;
     o.heatPts.visible = fv > 0.01 && hv > 0.01;
     if (o.particles.visible) {
-      const rate = 0.55, sc = 0.5 + 0.5 * fv;
+      const rate = 0.55, sc = (0.5 + 0.5 * fv) * keys(t, [[26.0, 1], [26.8, 0.6], [31.8, 0.6], [32.6, 1], [42.2, 1], [43.0, 0.5], [48.6, 0.5], [49.6, 1]]);
       let hk = 0;
       for (let i = 0; i < NP; i++) {
         const tau = (((i / NP) * F.T + t * rate) % F.T + F.T) % F.T;

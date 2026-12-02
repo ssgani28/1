@@ -248,7 +248,7 @@
         const centered = L.center || (L.screen && L.center !== false);
         // keep labels on screen and clear of the YouTube UI at the bottom
         const x = clamp(centered ? px - w / 2 : leftward ? px - w : px, 36, W - 36 - w);
-        py = clamp(py, 140 + h / 2, H - 440 - h / 2);
+        py = clamp(py, 450 + h / 2, H - 440 - h / 2); // below the title block, above the YouTube UI
         const sc = 0.85 + 0.15 * ease.outBack(clamp(vis));
         s.node.style.transformOrigin = centered ? '50% 50%' : leftward ? '100% 50%' : '0 50%';
         s.node.style.transform = `translate(${x}px, ${py - h / 2}px) scale(${sc})`;
@@ -372,7 +372,11 @@
       el('span', 'hint', bar, 'Space · ←/→ · [ ] · R · L · G');
       let playing = !qs.has('t'), last = performance.now();
       const setPlaying = (p) => { playing = p; playBtn.textContent = p ? '❚❚ Pause' : '▶ Play'; last = performance.now(); };
-      const go = (t) => { current = seek(((t % duration) + duration) % duration); range.value = current; time.textContent = `${current.toFixed(2)} / ${duration.toFixed(1)}s`; };
+      const go = (t) => {
+        current = seek(((t % duration) + duration) % duration); range.value = current; time.textContent = `${current.toFixed(2)} / ${duration.toFixed(1)}s`;
+        let si = 0; sceneList.forEach((sc, i) => { if (current + 0.01 >= sc.at) si = i; });
+        if (sceneSel.selectedIndex !== si) sceneSel.selectedIndex = si;
+      };
       const toggleLang = () => { lang = lang === 'en' ? 'ta' : 'en'; langBtn.textContent = 'Lang: ' + lang.toUpperCase(); refreshText(); go(current); };
       const toggleGuides = () => guides.classList.toggle('on');
       const sceneTimes = sceneList.map((sc) => sc.at);

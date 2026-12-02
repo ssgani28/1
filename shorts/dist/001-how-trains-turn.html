@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Trains Turn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&family=Noto+Sans+Tamil:wght@600;800;900&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Shorts engine — 1080x1920 stage. All motion is driven from JS by time t,
+   so there are deliberately no CSS transitions or animations here. */
+:root {
+  --accent: #ffb020;
+  --cool: #38c8ff;
+  --warn: #ff4d4d;
+  --ok: #3ddc84;
+  --ink: #f4f6fb;
+  --panel: rgba(8, 12, 20, 0.72);
+  --font: 'Inter', 'Noto Sans Tamil', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
+
+#viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#viewport.preview { bottom: 56px; }
+
+#stage {
+  position: relative; width: 1080px; height: 1920px; flex: none;
+  overflow: hidden; transform-origin: center center;
+  font-family: var(--font); color: var(--ink);
+  background: radial-gradient(120% 70% at 50% 42%, #1c2533 0%, #0d121a 55%, #06080c 100%);
+}
+#stage canvas.gl { position: absolute; inset: 0; width: 1080px; height: 1920px; display: block; }
+#stage svg.leaders { position: absolute; inset: 0; width: 1080px; height: 1920px; pointer-events: none; overflow: visible; }
+
+/* Vignette for depth */
+#stage .vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(130% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.55) 100%);
+}
+
+/* Brand chip */
+#stage .brand {
+  position: absolute; left: 60px; top: 150px;
+  font: 700 30px/1 var(--mono); letter-spacing: 0.04em; color: rgba(244,246,251,0.78);
+  padding: 12px 18px; border-radius: 999px; background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.12);
+}
+
+/* Hook / title */
+#stage .hook {
+  position: absolute; left: 60px; right: 60px; text-align: center;
+  font-weight: 900; letter-spacing: -0.01em; line-height: 1.05;
+  text-shadow: 0 6px 30px rgba(0,0,0,0.6);
+  transform-origin: 50% 0;
+}
+#stage .hook em { font-style: normal; color: var(--accent); }
+
+/* Chapter chips */
+#stage .chapters {
+  position: absolute; left: 0; right: 0; top: 330px;
+  display: flex; justify-content: center; gap: 14px; flex-wrap: nowrap;
+}
+#stage .chip {
+  font: 800 26px/1 var(--font); letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 12px 18px; border-radius: 999px; white-space: nowrap;
+  color: rgba(244,246,251,0.45); background: rgba(255,255,255,0.05);
+  border: 2px solid rgba(255,255,255,0.08);
+}
+#stage .chip.on { color: #111; background: var(--accent); border-color: var(--accent); }
+#stage .chip.done { color: rgba(244,246,251,0.75); border-color: rgba(255,176,32,0.45); }
+
+/* Captions — kept above the YouTube UI at the bottom and left of the action buttons */
+#stage .caption {
+  position: absolute; left: 110px; right: 110px; top: 1170px;
+  text-align: center; font-weight: 800; font-size: 66px; line-height: 1.18;
+  text-shadow: 0 4px 0 rgba(0,0,0,0.55), 0 0 40px rgba(0,0,0,0.65);
+  transform-origin: 50% 50%;
+}
+#stage .caption > span {
+  background: rgba(6, 9, 14, 0.62); padding: 4px 18px; border-radius: 14px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+#stage .caption em { font-style: normal; color: var(--accent); }
+#stage[lang="ta"] .caption { font-size: 56px; line-height: 1.38; }
+#stage[lang="ta"] .hook { line-height: 1.25; }
+#stage[lang="ta"] .chip { letter-spacing: 0.01em; font-size: 24px; }
+
+/* 3D-anchored labels */
+#stage .labels { position: absolute; inset: 0; pointer-events: none; }
+#stage .label {
+  position: absolute; white-space: nowrap; transform-origin: 0 50%;
+  font: 800 34px/1.1 var(--font); letter-spacing: 0.03em;
+  padding: 12px 18px 12px 16px; border-radius: 12px;
+  background: var(--panel); border-left: 6px solid var(--tone, var(--accent));
+  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+}
+#stage .label small { display: block; font: 600 24px/1.2 var(--font); opacity: 0.7; letter-spacing: 0.02em; margin-top: 4px; }
+#stage .label.big { font-size: 52px; padding: 16px 26px 16px 22px; }
+#stage .label.bare { background: none; border: 0; box-shadow: none; padding: 0; text-shadow: 0 3px 12px rgba(0,0,0,0.8); }
+#stage .label .mono { font-family: var(--mono); }
+
+/* Outro card */
+#stage .outro {
+  position: absolute; left: 80px; right: 80px; top: 760px; text-align: center;
+  font-weight: 900; font-size: 74px; line-height: 1.15;
+}
+#stage .outro .handle {
+  display: inline-block; margin-top: 36px; font: 700 44px/1 var(--mono);
+  padding: 18px 30px; border-radius: 999px; color: #111; background: var(--accent);
+}
+#stage .outro .sub { font-size: 44px; font-weight: 700; color: rgba(244,246,251,0.82); margin-top: 28px; line-height: 1.3; }
+#stage[lang="ta"] .outro { font-size: 62px; line-height: 1.35; }
+
+/* Readout panel (pressure / temperature HUD) */
+#stage .label.readout { font: 700 30px/1.25 var(--font); padding: 14px 20px 14px 18px; }
+#stage .label.readout .row { display: flex; justify-content: space-between; gap: 22px; }
+#stage .label.readout .k { opacity: 0.65; font-weight: 600; }
+#stage .label.readout .v { font-family: var(--mono); font-weight: 700; }
+#stage .label.readout .hot { color: #ff6a4d; }
+#stage .label.readout .cold { color: #4fb8ff; }
+#stage .label.readout .title { font-size: 24px; letter-spacing: 0.08em; opacity: 0.8; margin-bottom: 6px; text-transform: uppercase; }
+#stage .label.num { padding: 10px 16px 10px 12px; }
+#stage .label.num b { display: inline-block; min-width: 40px; height: 40px; line-height: 40px; text-align: center; border-radius: 50%; background: var(--tone, var(--accent)); color: #111; margin-right: 12px; font-size: 26px; }
+
+/* Authoring guides (preview only, toggle with G) */
+#stage .guides { position: absolute; inset: 0; pointer-events: none; display: none; }
+#stage .guides.on { display: block; }
+#stage .guides div {
+  position: absolute; background: rgba(255,0,80,0.18); border: 2px dashed rgba(255,0,80,0.7);
+  font: 700 24px var(--mono); color: #fff; padding: 8px;
+}
+
+/* Preview controls (never rendered into the video) */
+#controls {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 12px;
+  padding: 0 14px; background: #0b0e14; border-top: 1px solid #1d2330; color: #cdd3df;
+  font: 500 14px/1 system-ui, sans-serif;
+}
+#controls select { font: 600 13px system-ui, sans-serif; color: #e8ecf3; background: #1b2130; border: 1px solid #2a3244; border-radius: 8px; padding: 7px 8px; max-width: 180px; }
+#controls button {
+  font: 600 13px system-ui, sans-serif; color: #e8ecf3; background: #1b2130; border: 1px solid #2a3244;
+  border-radius: 8px; padding: 8px 12px; cursor: pointer;
+}
+#controls input[type=range] { flex: 1; accent-color: var(--accent); }
+#controls .time { font-family: ui-monospace, monospace; min-width: 110px; text-align: right; }
+#controls .hint { opacity: 0.55; font-size: 12px; }
+@media (max-width: 640px) { #controls .hint { display: none; } }
+
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>
+// Channel branding shared by every episode. Change it once here.
+window.SHORTS_BRAND = {
+  handle: '@YourChannel',
+  defaultLang: 'en', // 'en' or 'ta' — override per render with ?lang=ta or --lang ta
+  accent: '#ffb020', // highlight colour for *starred* caption words
+  outro: {
+    en: 'Follow for one machine,<br>explained every day',
+    ta: 'தினமும் ஒரு machine —<br>Follow பண்ணுங்க!',
+  },
+};
+
+</script>
+<script>
+/* Shorts engine — shared runtime for every episode.
+ *
+ * An episode is one HTML page that calls Shorts.run({...}). Everything on screen
+ * (3D scene, captions, labels, chapter chips) is a pure function of the time t,
+ * so the renderer can step frame by frame and get identical output every time.
+ *
+ * Loaded as a classic <script> (not a module) so episodes still open by
+ * double-clicking the HTML file. THREE is passed in by the episode.
+ *
+ * Preview keys: Space play/pause · ←/→ ±1 s (Shift: ±1 frame) · PageUp/PageDown or [ ] scene
+ *               · R restart · L language · G safe-zone guides
+ * URL options:  ?lang=ta  ·  ?t=12.5 (open paused at 12.5 s)
+ *               ?record   (no controls, waits 1 s, plays once start→end: for screen recording)
+ *               ?render   (used by tools/render.mjs: frame-by-frame, no clock)
+ */
+(function () {
+  'use strict';
+
+  const W = 1080, H = 1920, FPS = 30;
+  const qs = new URLSearchParams(location.search);
+  const RENDER = qs.has('render');
+  const RECORD = !RENDER && qs.has('record');
+  const BRAND = Object.assign({ handle: '@YourChannel', defaultLang: 'en', accent: '#ffb020', outro: { en: 'Follow for more' } }, window.SHORTS_BRAND || {});
+  let lang = qs.get('lang') || BRAND.defaultLang;
+
+  // ---------- math & timing helpers ----------
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const ease = {
+    linear: (p) => p,
+    in: (p) => p * p * p,
+    out: (p) => 1 - Math.pow(1 - p, 3),
+    inOut: (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+    sine: (p) => -(Math.cos(Math.PI * p) - 1) / 2,
+    outBack: (p) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); },
+  };
+  /** eased 0→1 progress of t through [a, b] */
+  const prog = (t, a, b, e = ease.inOut) => e(clamp((t - a) / (b - a)));
+  /** 0→1→0 visibility window: fades in after a, out before b */
+  const win = (t, a, b, f = 0.3) => Math.min(prog(t, a, a + f, ease.out), 1 - prog(t, b - f, b, ease.in));
+  const mix = (a, b, p) => (Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], p)) : lerp(a, b, p));
+  /** keyframes: keys(t, [[t0, v0], [t1, v1], ...]) — v may be a number or an array */
+  function keys(t, kf, e = ease.inOut) {
+    if (t <= kf[0][0]) return kf[0][1];
+    for (let i = 0; i < kf.length - 1; i++) {
+      const [t0, v0] = kf[i], [t1, v1] = kf[i + 1];
+      if (t < t1) return mix(v0, v1, e((t - t0) / (t1 - t0)));
+    }
+    return kf[kf.length - 1][1];
+  }
+  /** seeded PRNG so particles look random but render identically every time */
+  function rand(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6d2b79f5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /** "*word*" → highlighted; "<br>" is kept as a line break */
+  const md = (s) => esc(s).replace(/&lt;br&gt;/g, '<br>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+  function T(x, t) {
+    if (x == null) return '';
+    if (typeof x === 'function') return x(t, lang);
+    if (typeof x === 'object') return x[lang] != null ? x[lang] : x.en;
+    return x;
+  }
+
+  function el(tag, cls, parent, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---------- run ----------
+  function run(ep) {
+    const THREE = ep.THREE;
+    if (!THREE) throw new Error('Shorts.run: pass THREE in the episode config');
+    const duration = ep.duration;
+    const outroLen = ep.outroLength != null ? ep.outroLength : 2.6;
+    const outroAt = duration - outroLen;
+    const hookUntil = ep.hookUntil != null ? ep.hookUntil : 3;
+
+    document.documentElement.style.setProperty('--accent', BRAND.accent);
+
+    // DOM
+    const viewport = el('div', RENDER || RECORD ? '' : 'preview', document.body);
+    viewport.id = 'viewport';
+    const stage = el('div', '', viewport);
+    stage.id = 'stage';
+    stage.setAttribute('lang', lang);
+    const canvas = el('canvas', 'gl', stage);
+    canvas.width = W; canvas.height = H;
+    el('div', 'vignette', stage);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'leaders');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    stage.appendChild(svg);
+    const labelLayer = el('div', 'labels', stage);
+    const dim = el('div', '', stage);
+    Object.assign(dim.style, { position: 'absolute', inset: '0', background: '#05070b', opacity: 0, pointerEvents: 'none' });
+    const brandEl = el('div', 'brand', stage, esc(BRAND.handle));
+    const hookEl = el('div', 'hook', stage);
+    const chaptersEl = el('div', 'chapters', stage);
+    const captionEl = el('div', 'caption', stage);
+    const outroEl = el('div', 'outro', stage);
+    const guides = el('div', 'guides', stage);
+    el('div', '', guides, 'YouTube title / channel').setAttribute('style', 'left:0;right:0;bottom:0;height:420px');
+    el('div', '', guides, 'buttons').setAttribute('style', 'right:0;width:150px;top:880px;bottom:420px');
+    el('div', '', guides, 'top bar').setAttribute('style', 'left:0;right:0;top:0;height:120px');
+
+    // three.js
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = ep.exposure || 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(ep.fov || 40, W / H, 0.05, 500);
+    if (ep.RoomEnvironment) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new ep.RoomEnvironment(), 0.04).texture;
+    }
+    const hemi = new THREE.HemisphereLight(0xcfe2ff, 0x1a140f, 0.7);
+    scene.add(hemi);
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    key.position.set(6, 12, 8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = key.shadow.camera.bottom = -8;
+    key.shadow.camera.right = key.shadow.camera.top = 8;
+    key.shadow.camera.near = 0.5; key.shadow.camera.far = 60;
+    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+    scene.add(key, key.target);
+    const rim = new THREE.DirectionalLight(0x8fc8ff, 1.2);
+    rim.position.set(-8, 5, -10);
+    scene.add(rim);
+
+    const _look = new THREE.Vector3();
+    const mat = {
+      steel: () => new THREE.MeshStandardMaterial({ color: 0xc3cad4, metalness: 0.92, roughness: 0.26 }),
+      darkSteel: () => new THREE.MeshStandardMaterial({ color: 0x5a616b, metalness: 0.85, roughness: 0.42 }),
+      paint: (color, roughness = 0.45) => new THREE.MeshStandardMaterial({ color, metalness: 0.15, roughness }),
+      concrete: () => new THREE.MeshStandardMaterial({ color: 0x55585e, metalness: 0, roughness: 0.92 }),
+      glow: (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    };
+
+    const ctx = {
+      THREE, scene, camera, renderer, key, rim, hemi, W, H, FPS, duration, stage,
+      t: 0, get lang() { return lang; }, mat,
+      /** place the camera: position, look-at target, optional vertical fov */
+      cam(pos, look, fov) {
+        camera.position.set(pos[0], pos[1], pos[2]);
+        if (fov && Math.abs(camera.fov - fov) > 1e-4) { camera.fov = fov; camera.updateProjectionMatrix(); }
+        camera.lookAt(_look.set(look[0], look[1], look[2]));
+        camera.updateMatrixWorld();
+      },
+      /** world position → stage pixel coordinates {x, y, visible} */
+      project(v) {
+        const p = v.clone().project(camera);
+        return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, visible: p.z < 1 && p.z > -1 };
+      },
+    };
+
+    ep.setup && ep.setup(ctx);
+
+    // ---- hook, chapters, outro ----
+    const chapters = ep.chapters || [];
+    const chipEls = chapters.map(() => el('div', 'chip', chaptersEl));
+    function refreshText() {
+      stage.setAttribute('lang', lang);
+      hookEl.innerHTML = md(T(ep.hook));
+      chapters.forEach((c, i) => { chipEls[i].textContent = T(c); });
+      outroEl.innerHTML = `${md(T(ep.outro || BRAND.outro))}${ep.outroSub ? `<div class="sub">${md(T(ep.outroSub))}</div>` : ''}<br><span class="handle">${esc(BRAND.handle)}</span>`;
+      captionCache = null;
+      labelState.forEach((s) => { s.html = null; });
+      layoutHeader();
+    }
+    const HOOK_TOP = 236, HOOK_BIG = 112, HOOK_SMALL = 0.5;
+    function layoutHeader() {
+      hookEl.style.top = HOOK_TOP + 'px';
+      hookEl.style.fontSize = HOOK_BIG + 'px';
+      const h = hookEl.offsetHeight || 2 * HOOK_BIG;
+      chaptersEl.style.top = HOOK_TOP + h * HOOK_SMALL + 26 + 'px';
+    }
+
+    // ---- captions ----
+    const captions = (ep.captions || []).slice().sort((a, b) => a.at - b.at);
+    let captionCache = null;
+    function drawCaption(t) {
+      let c = null;
+      for (const cap of captions) if (t >= cap.at && t < cap.to) c = cap;
+      if (!c || t >= outroAt) { captionEl.style.opacity = 0; return; }
+      const html = md(T(c, t));
+      if (captionCache !== html) { captionEl.innerHTML = `<span>${html}</span>`; captionCache = html; }
+      const vis = win(t, c.at, c.to, 0.16);
+      const pop = 0.9 + 0.1 * ease.outBack(clamp((t - c.at) / 0.28));
+      captionEl.style.opacity = vis;
+      captionEl.style.transform = `scale(${pop})`;
+    }
+
+    // ---- labels anchored to 3D points ----
+    const labels = ep.labels || [];
+    const labelState = labels.map((L) => {
+      const node = el('div', 'label' + (L.big ? ' big' : '') + (L.bare ? ' bare' : '') + (L.cls ? ' ' + L.cls : ''), labelLayer);
+      if (L.tone) node.style.setProperty('--tone', { warn: 'var(--warn)', ok: 'var(--ok)', cool: 'var(--cool)', accent: 'var(--accent)' }[L.tone] || L.tone);
+      if (L.bare && L.tone) node.style.color = node.style.getPropertyValue('--tone');
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      const toneColor = { warn: '#ff4d4d', ok: '#3ddc84', cool: '#38c8ff' }[L.tone] || (L.tone && L.tone[0] === '#' ? L.tone : BRAND.accent);
+      line.setAttribute('stroke', toneColor); line.setAttribute('stroke-width', '4'); line.setAttribute('stroke-linecap', 'round');
+      dot.setAttribute('fill', toneColor); dot.setAttribute('r', '9');
+      svg.append(line, dot);
+      return { node, line, dot, html: null };
+    });
+    const _v = new THREE.Vector3();
+    function anchorOf(L) {
+      const a = typeof L.anchor === 'function' ? L.anchor(ctx) : L.anchor;
+      if (!a) return null;
+      if (a.isObject3D) return a.getWorldPosition(_v);
+      if (a.isVector3) return _v.copy(a);
+      return _v.set(a[0], a[1], a[2]);
+    }
+    function drawLabels(t) {
+      labels.forEach((L, i) => {
+        const s = labelState[i];
+        const vis = t >= outroAt ? 0 : win(t, L.at, L.to, 0.25);
+        let px, py, ax = null, ay = null;
+        if (vis > 0 && L.screen) { [px, py] = L.screen; }
+        else if (vis > 0) {
+          const a = anchorOf(L);
+          const p = a && ctx.project(a);
+          if (p && p.visible) { ax = p.x; ay = p.y; const off = L.offset || [80, -80]; px = ax + off[0]; py = ay + off[1]; }
+        }
+        if (!(vis > 0) || px == null) {
+          s.node.style.display = 'none'; s.line.setAttribute('opacity', 0); s.dot.setAttribute('opacity', 0); return;
+        }
+        const text = T(L.text, t), sub = T(L.sub, t);
+        const html = L.raw ? text : md(text) + (sub ? `<small>${md(sub)}</small>` : '');
+        if (s.html !== html) { s.node.innerHTML = html; s.html = html; }
+        s.node.style.display = 'block';
+        const w = s.node.offsetWidth, h = s.node.offsetHeight;
+        const leftward = L.screen ? false : (L.offset || [80])[0] < 0;
+        const centered = L.center || (L.screen && L.center !== false);
+        // keep labels on screen and clear of the YouTube UI at the bottom
+        const x = clamp(centered ? px - w / 2 : leftward ? px - w : px, 36, W - 36 - w);
+        py = clamp(py, 450 + h / 2, H - 440 - h / 2); // below the title block, above the YouTube UI
+        const sc = 0.85 + 0.15 * ease.outBack(clamp(vis));
+        s.node.style.transformOrigin = centered ? '50% 50%' : leftward ? '100% 50%' : '0 50%';
+        s.node.style.transform = `translate(${x}px, ${py - h / 2}px) scale(${sc})`;
+        s.node.style.left = '0px'; s.node.style.top = '0px';
+        s.node.style.opacity = vis;
+        if (ax != null && !L.noLine) {
+          s.line.setAttribute('x1', ax); s.line.setAttribute('y1', ay);
+          s.line.setAttribute('x2', px); s.line.setAttribute('y2', py);
+          s.line.setAttribute('opacity', vis); s.dot.setAttribute('cx', ax); s.dot.setAttribute('cy', ay); s.dot.setAttribute('opacity', vis);
+        } else { s.line.setAttribute('opacity', 0); s.dot.setAttribute('opacity', 0); }
+      });
+    }
+
+    function drawHeader(t) {
+      const small = prog(t, hookUntil - 0.35, hookUntil + 0.15);
+      const outro = prog(t, outroAt, outroAt + 0.5);
+      const intro = ease.outBack(clamp(t / 0.35));
+      const scale = lerp(1, HOOK_SMALL, small) * (0.85 + 0.15 * intro);
+      hookEl.style.transform = `scale(${scale})`;
+      hookEl.style.opacity = clamp(t / 0.2) * (1 - outro);
+      let active = -1;
+      chapters.forEach((c, i) => { if (t >= c.at) active = i; });
+      chipEls.forEach((e, i) => {
+        e.className = 'chip' + (i === active ? ' on' : i < active ? ' done' : '');
+        if (ep.chapterMode === 'current') e.style.display = i === Math.max(active, 0) ? '' : 'none';
+      });
+      const firstAt = chapters.length ? chapters[0].at : Infinity;
+      chaptersEl.style.opacity = prog(t, firstAt - 0.4, firstAt) * (1 - outro);
+      captionEl.style.visibility = 'visible';
+      outroEl.style.opacity = outro;
+      outroEl.style.transform = `translateY(${(1 - outro) * 40}px)`;
+      dim.style.opacity = (ep.outroDim != null ? ep.outroDim : 0.62) * outro;
+      brandEl.style.opacity = 1 - outro;
+    }
+
+    // ---- frame ----
+    function seek(t) {
+      t = clamp(t, 0, duration);
+      ctx.t = t;
+      ep.update && ep.update(t, ctx);
+      scene.updateMatrixWorld();
+      renderer.render(scene, camera);
+      drawHeader(t);
+      drawCaption(t);
+      drawLabels(t);
+      return t;
+    }
+
+    // ---- fonts: load every glyph we will show before frame 0 ----
+    async function loadFonts() {
+      if (!document.fonts) return;
+      const texts = [];
+      const both = (x) => { if (x && typeof x === 'object' && !Array.isArray(x)) texts.push(...Object.values(x).filter((v) => typeof v === 'string')); else if (typeof x === 'string') texts.push(x); };
+      both(ep.hook); both(BRAND.outro); texts.push(BRAND.handle);
+      chapters.forEach(both); captions.forEach((c) => both({ en: c.en, ta: c.ta }));
+      labels.forEach((L) => { both(L.text); both(L.sub); });
+      const all = texts.join(' ').replace(/[*]/g, '') + ' 0123456789.,:%×→✓✗⚠';
+      const faces = ['600 40px Inter', '800 40px Inter', '900 40px Inter', '600 40px "Noto Sans Tamil"', '800 40px "Noto Sans Tamil"', '900 40px "Noto Sans Tamil"', '500 40px "JetBrains Mono"', '700 40px "JetBrains Mono"'];
+      try { await Promise.all(faces.map((f) => document.fonts.load(f, all))); } catch (e) { /* offline preview: fall back to system fonts */ }
+      await document.fonts.ready;
+    }
+
+    let current = 0;
+    const ready = (async () => {
+      await loadFonts();
+      refreshText();
+      const startT = qs.has('t') ? parseFloat(qs.get('t')) : 0;
+      current = seek(startT);
+      return { duration, fps: FPS };
+    })();
+
+    window.__shorts = { ready, duration, fps: FPS, seek, get lang() { return lang; } };
+
+    // ---- record mode: full-window, no UI, plays exactly once from 0 ----
+    if (RECORD) {
+      document.body.style.cursor = 'none';
+      const fit = () => { stage.style.transform = `scale(${Math.min(viewport.clientWidth / W, viewport.clientHeight / H)})`; };
+      addEventListener('resize', fit); fit();
+      ready.then(() => {
+        seek(0);
+        let t0 = null;
+        const start = () => {
+          t0 = null;
+          const loop = (now) => {
+            if (t0 == null) t0 = now;
+            const t = (now - t0) / 1000;
+            seek(Math.min(t, duration));
+            if (t < duration) requestAnimationFrame(loop);
+          };
+          requestAnimationFrame(loop);
+        };
+        setTimeout(start, 1000); // 1 s on frame 0 so the recorder can settle
+        addEventListener('keydown', (e) => { if (e.key === 'r' || e.key === 'R') { seek(0); setTimeout(start, 1000); } });
+      });
+    }
+
+    // ---- preview mode: fit to window, play, scrub ----
+    if (!RENDER && !RECORD) {
+      const fit = () => {
+        const s = Math.min(viewport.clientWidth / W, viewport.clientHeight / H);
+        stage.style.transform = `scale(${s})`;
+      };
+      addEventListener('resize', fit); fit();
+      const bar = el('div', '', document.body);
+      bar.id = 'controls';
+      const scenes = ep.scenes || chapters.map((c) => ({ at: c.at, name: c }));
+      const restartBtn = el('button', '', bar, '⟲ Restart');
+      const prevBtn = el('button', '', bar, '⏮');
+      const playBtn = el('button', '', bar, '❚❚ Pause');
+      const nextBtn = el('button', '', bar, '⏭');
+      const sceneSel = el('select', '', bar);
+      const sceneList = scenes.length && scenes[0].at <= 0 ? scenes : [{ at: 0, name: 'Start' }, ...scenes];
+      sceneList.forEach((sc, i) => { const op = el('option', '', sceneSel, esc(`${sceneList === scenes ? i + 1 + '. ' : i ? i + '. ' : ''}${T(sc.name)}`)); op.value = sc.at; });
+      const recBtn = el('button', '', null, '⏺ Record mode');
+      const range = el('input', '', bar);
+      Object.assign(range, { type: 'range', min: 0, max: duration, step: 1 / FPS, value: 0 });
+      const time = el('span', 'time', bar);
+      const langBtn = el('button', '', bar, 'Lang: ' + lang.toUpperCase());
+      const guideBtn = el('button', '', bar, 'Guides');
+      bar.appendChild(recBtn);
+      el('span', 'hint', bar, 'Space · ←/→ · [ ] · R · L · G');
+      let playing = !qs.has('t'), last = performance.now();
+      const setPlaying = (p) => { playing = p; playBtn.textContent = p ? '❚❚ Pause' : '▶ Play'; last = performance.now(); };
+      const go = (t) => {
+        current = seek(((t % duration) + duration) % duration); range.value = current; time.textContent = `${current.toFixed(2)} / ${duration.toFixed(1)}s`;
+        let si = 0; sceneList.forEach((sc, i) => { if (current + 0.01 >= sc.at) si = i; });
+        if (sceneSel.selectedIndex !== si) sceneSel.selectedIndex = si;
+      };
+      const toggleLang = () => { lang = lang === 'en' ? 'ta' : 'en'; langBtn.textContent = 'Lang: ' + lang.toUpperCase(); refreshText(); go(current); };
+      const toggleGuides = () => guides.classList.toggle('on');
+      const sceneTimes = sceneList.map((sc) => sc.at);
+      const jump = (dir) => {
+        let i = sceneTimes.length - 1;
+        while (i > 0 && sceneTimes[i] > current + 0.05) i--;
+        const target = dir < 0 ? (current - sceneTimes[i] > 0.6 ? sceneTimes[i] : sceneTimes[Math.max(0, i - 1)]) : sceneTimes[Math.min(sceneTimes.length - 1, i + 1)];
+        go(target);
+      };
+      restartBtn.onclick = () => { go(0); setPlaying(true); };
+      prevBtn.onclick = () => jump(-1);
+      nextBtn.onclick = () => jump(1);
+      sceneSel.onchange = () => { go(parseFloat(sceneSel.value)); setPlaying(true); };
+      recBtn.onclick = () => { const u = new URL(location.href); u.searchParams.delete('t'); u.searchParams.set('record', ''); u.searchParams.set('lang', lang); location.href = u.toString(); };
+      playBtn.onclick = () => setPlaying(!playing);
+      range.oninput = () => { setPlaying(false); go(parseFloat(range.value)); };
+      langBtn.onclick = toggleLang;
+      guideBtn.onclick = toggleGuides;
+      addEventListener('keydown', (e) => {
+        if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+        else if (e.code === 'ArrowRight') { setPlaying(false); go(current + (e.shiftKey ? 1 / FPS : 1)); }
+        else if (e.code === 'ArrowLeft') { setPlaying(false); go(current - (e.shiftKey ? 1 / FPS : 1)); }
+        else if (e.code === 'PageDown' || e.key === ']') jump(1);
+        else if (e.code === 'PageUp' || e.key === '[') jump(-1);
+        else if (e.key === 'r' || e.key === 'R') { go(0); setPlaying(true); }
+        else if (e.key === 'l' || e.key === 'L') toggleLang();
+        else if (e.key === 'g' || e.key === 'G') toggleGuides();
+      });
+      ready.then(() => {
+        go(current);
+        const loop = (now) => {
+          if (playing) { const dt = Math.min(0.1, (now - last) / 1000); go(current + dt); }
+          last = now;
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      });
+    }
+    return ctx;
+  }
+
+  window.Shorts = { run, ease, clamp, lerp, prog, win, keys, rand, W, H, FPS };
+})();
+
+</script>
+</head>
+<body>
+<script type="module">
+/* Episode 001 — How does a train turn with no steering wheel?
+ * Story: problem (outer rail is longer, one solid axle → slip) → myth (flanges)
+ *        → trick (coned wheels shift outward) → result (it steers itself).
+ * All motion is a function of t (seconds). Units are metres; the wheel taper is
+ * exaggerated so the effect is visible on a phone screen. */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const { keys, prog, win, clamp, lerp, ease, rand } = Shorts;
+
+// ---------- track & wheel dimensions ----------
+const RC = 15;            // curve radius of the track centreline
+const HG = 0.75;          // half gauge (rail centre to track centre)
+const BALLAST_TOP = 0.15, SLEEPER_H = 0.16, RAIL_H = 0.17;
+const RAIL_BASE = BALLAST_TOP + SLEEPER_H;
+const Y_RT = RAIL_BASE + RAIL_H;        // top of rail
+const R = 0.46;           // wheel radius at the nominal contact point
+const A_C0 = 0.125;       // contact point measured from the flange-side face
+const X_W = HG - A_C0;    // wheel's flange-side face, from axle centre
+const K_TAPER = 0.5;      // cone slope dr/da — real wheels ≈ 0.05, exaggerated ×10
+const RAIL_HEAD = 0.065;
+const FLANGE_GAP = (HG - RAIL_HEAD / 2) - (X_W + 0.04);   // ≈ 0.05
+const SHIFT = 0.045;      // how far the coned wheelset moves outward on the curve
+const THETA0 = 0.2;       // where the hero wheelset starts on the ring
+const ARC = Math.PI / 2;  // 90° curve used in the "outer rail is longer" beat
+const OUTER_LEN = (RC + HG) * ARC, INNER_LEN = (RC - HG) * ARC;
+
+// ---------- timeline ----------
+const DURATION = 41;
+const speedKeys = [[0, 6], [3.0, 6], [5.8, 0], [11.2, 0], [11.8, 2.0], [20.4, 2.0], [21.0, 0], [28.2, 0], [29.2, 3.5], [35, 3.5], [37, 6], [41, 6]];
+// integrate speed → distance travelled, once, so S(t) is exact and repeatable
+const DT = 1 / 240, S_TABLE = [0];
+for (let i = 1; i * DT <= DURATION + 1; i++) S_TABLE.push(S_TABLE[i - 1] + keys((i - 0.5) * DT, speedKeys, ease.linear) * DT);
+const S = (t) => { const f = t / DT, i = Math.floor(f); return lerp(S_TABLE[i], S_TABLE[i + 1] ?? S_TABLE[i], f - i); };
+const thetaAt = (s) => THETA0 + s / RC;
+
+const carVis = (t) => clamp(1 - prog(t, 3.6, 5.4) + prog(t, 35.0, 36.8));
+const otherWheelsVis = (t) => clamp(1 - prog(t, 4.6, 5.8) + prog(t, 34.8, 36.2));
+const shiftAt = (t) => keys(t, [[17.4, 0], [17.9, FLANGE_GAP], [20.2, FLANGE_GAP], [20.8, 0], [23.4, 0], [25.0, SHIFT]], ease.inOut);
+const coneAt = (t) => prog(t, 21.0, 22.8);
+const slipFx = (t) => win(t, 14.4, 16.9, 0.25);
+const flangeFx = (t) => win(t, 17.9, 20.3, 0.25);
+
+// camera keyframes in the hero wheelset's track frame: x = outward, y = up, z = forward
+const camKeys = [
+  [0.0, [5.2, 1.25, 9.5], [-0.4, 2.2, -3.0], 48],
+  [3.0, [4.6, 1.7, 7.0], [-0.2, 1.9, -3.0], 46],
+  [5.6, [2.7, 1.7, 3.4], [0.0, 1.0, 0.0], 40],
+  [6.3, [2.7, 1.7, 3.4], [0.0, 1.0, 0.0], 40],
+  [8.0, [1.5, 46, 2.6], [-5.45, 0, 9.55], 44],
+  [10.7, [1.5, 46, 2.6], [-5.45, 0, 9.55], 44],
+  [11.9, [2.6, 1.5, 2.9], [0.0, 0.95, 0.0], 40],
+  [13.6, [2.4, 1.25, 2.3], [0.3, 0.9, 0.0], 38],
+  [14.4, [2.9, 1.25, 2.6], [0.6, 0.62, 0.0], 36],
+  [16.6, [2.7, 1.15, 2.3], [0.6, 0.62, 0.0], 36],
+  [17.4, [1.7, 0.66, 3.8], [0.7, 0.66, 0.0], 26],
+  [20.0, [1.6, 0.64, 3.6], [0.7, 0.66, 0.0], 26],
+  [21.0, [0.0, 1.1, 5.4], [0.0, 0.92, 0.0], 40],
+  [27.8, [0.0, 1.1, 5.4], [0.0, 0.92, 0.0], 40],
+  [29.2, [3.6, 4.4, -5.5], [-0.6, 0.8, 3.5], 44],
+  [35.0, [3.0, 3.6, -4.6], [-0.6, 0.8, 3.5], 44],
+  [37.0, [6.0, 2.2, 10.0], [-0.5, 2.2, -3.0], 48],
+  [41.0, [5.5, 2.4, 9.0], [-0.5, 2.2, -3.0], 48],
+];
+
+// ---------- scene objects (filled in setup) ----------
+const o = {};
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const local = (x, y, z) => o.frame.localToWorld(V(x, y, z));
+
+function ringFrame(obj, theta, y = 0) {
+  obj.position.set(RC * Math.cos(theta), y, RC * Math.sin(theta));
+  obj.rotation.set(0, -theta, 0);
+}
+
+/** Wheel cross-section (r, a) for LatheGeometry; a = distance from the flange-side face.
+ *  taper = 0 → cylinder tread, taper = K_TAPER → cone. Same point count so we can morph. */
+function wheelProfile(taper) {
+  const p = [
+    [0.10, 0.03], [0.17, 0.03], [0.19, 0.07], [R - 0.11, 0.07], [R - 0.09, 0.0],
+    [R + 0.02, 0.0], [R + 0.042, 0.008], [R + 0.048, 0.02], [R + 0.04, 0.034],
+  ];
+  for (let i = 0; i <= 8; i++) {
+    const a = 0.045 + (0.245 - 0.045) * (i / 8);
+    p.push([R + taper * (A_C0 - a), a]);
+  }
+  const rEnd = R + taper * (A_C0 - 0.25);
+  p.push([rEnd - 0.006, 0.25], [R - 0.09, 0.25], [R - 0.11, 0.19], [0.19, 0.19], [0.17, 0.23], [0.10, 0.23]);
+  return p.map(([r, a]) => new THREE.Vector2(r, a));
+}
+
+function makeWheelGeometry() {
+  // lathe axis Y → axle axis X. Rotate both BEFORE wiring the morph target:
+  // applyMatrix4 does not transform morphAttributes.
+  const flat = new THREE.LatheGeometry(wheelProfile(0), 96).rotateZ(-Math.PI / 2);
+  const cone = new THREE.LatheGeometry(wheelProfile(K_TAPER), 96).rotateZ(-Math.PI / 2);
+  flat.morphAttributes.position = [cone.attributes.position];
+  flat.morphAttributes.normal = [cone.attributes.normal];
+  return flat;
+}
+
+function makeWheelset(ctx, wheelGeo, wheelMat, axleMat) {
+  const ws = new THREE.Group();
+  const spinner = new THREE.Group();
+  ws.add(spinner);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 2.0, 32).rotateZ(Math.PI / 2), axleMat);
+  const wR = new THREE.Mesh(wheelGeo, wheelMat);
+  wR.position.x = X_W;
+  const wL = new THREE.Mesh(wheelGeo, wheelMat);
+  wL.position.x = -X_W; wL.rotation.y = Math.PI;
+  const markMat = new THREE.MeshStandardMaterial({ color: 0xff8a00, emissive: 0xff6a00, emissiveIntensity: 0.4, roughness: 0.4 });
+  const mR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.16, 0.06), markMat);
+  mR.position.set(X_W + 0.197, 0.27, 0);
+  const mL = mR.clone(); mL.position.x = -mR.position.x;
+  spinner.add(axle, wR, wL, mR, mL);
+  for (const sx of [-1, 1]) {
+    const box = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.2, 24).rotateZ(Math.PI / 2), ctx.mat.darkSteel());
+    box.position.x = sx * 1.0;
+    ws.add(box);
+  }
+  ws.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return { ws, spinner, axle, wheels: [wL, wR], markMat };
+}
+
+/** flat glowing ring-shaped ribbon around the curve centre; reveal a slice with setArc() */
+function makeRibbon(radius, width, y, color, segs = 1440) {
+  const pos = [], idx = [];
+  for (let j = 0; j <= segs; j++) {
+    const a = (j / segs) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    pos.push((radius - width / 2) * c, y, (radius - width / 2) * s, (radius + width / 2) * c, y, (radius + width / 2) * s);
+  }
+  for (let j = 0; j < segs; j++) { const k = j * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+  mesh.renderOrder = 2;
+  mesh.setArc = (a0, a1) => {
+    const j0 = Math.max(0, Math.floor((a0 / (Math.PI * 2)) * segs)), j1 = Math.min(segs, Math.floor((a1 / (Math.PI * 2)) * segs));
+    g.setDrawRange(j0 * 6, Math.max(0, j1 - j0) * 6);
+    mesh.visible = j1 > j0;
+  };
+  mesh.setArc(0, 0);
+  return mesh;
+}
+
+function softDot() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+/** deterministic spark fountain: every particle's position is a function of t */
+function makeSparks(tex, n = 180, seed = 7) {
+  const r = rand(seed);
+  const P = Array.from({ length: n }, () => ({ phase: r(), life: 0.35 + r() * 0.35, vx: (r() - 0.5) * 1.6, vy: 0.4 + r() * 2.2, vz: -(1.2 + r() * 3.2) }));
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.045, map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  pts.frustumCulled = false;
+  pts.update = (t, origin, strength, bias = [0, 0, 0]) => {
+    pts.visible = strength > 0.001;
+    if (!pts.visible) return;
+    P.forEach((p, i) => {
+      const age = ((t / p.life + p.phase) % 1) * p.life, k = 1 - age / p.life;
+      pos[i * 3] = origin.x + (p.vx + bias[0]) * age;
+      pos[i * 3 + 1] = origin.y + (p.vy + bias[1]) * age - 4.9 * age * age;
+      pos[i * 3 + 2] = origin.z + (p.vz + bias[2]) * age;
+      const b = strength * k;
+      col[i * 3] = 1.0 * b; col[i * 3 + 1] = (0.55 + 0.4 * k) * b; col[i * 3 + 2] = 0.15 * k * b;
+    });
+    g.attributes.position.needsUpdate = true;
+    g.attributes.color.needsUpdate = true;
+  };
+  return pts;
+}
+
+Shorts.run({
+  THREE, RoomEnvironment,
+  duration: DURATION,
+  hookUntil: 3.4,
+  hook: { en: 'How do trains <br>*turn*?', ta: 'Train எப்படி<br>*திரும்புது*?' },
+  chapters: [
+    { at: 6.2, en: 'Problem', ta: 'பிரச்சனை' },
+    { at: 17.0, en: 'Myth', ta: 'Myth' },
+    { at: 20.8, en: 'The trick', ta: 'Trick' },
+    { at: 28.0, en: 'Result', ta: 'Result' },
+  ],
+  captions: [
+    { at: 0.3, to: 1.9, en: 'A train has *no steering wheel*.', ta: 'Train-க்கு *steering wheel* இல்லை.' },
+    { at: 1.9, to: 3.4, en: 'So how does it *turn*?', ta: 'அப்போ எப்படி *turn* ஆகுது?' },
+    { at: 3.6, to: 5.9, en: 'The secret is in the *wheels*.', ta: 'ரகசியம் *wheel*-ல தான் இருக்கு.' },
+    { at: 6.2, to: 8.2, en: 'On a curve, the *outer rail*…', ta: 'Curve-ல *outer rail*…' },
+    { at: 8.2, to: 10.9, en: '…is *2.4 m longer* on a 90° turn.', ta: '…90° turn-ல *2.4 m அதிக நீளம்*.' },
+    { at: 11.0, to: 13.2, en: 'But both wheels are fixed to *one solid axle*.', ta: 'ஆனா ரெண்டு wheel-உம் *ஒரே solid axle*-ல இருக்கு.' },
+    { at: 13.2, to: 14.4, en: 'Same axle → *same speed*.', ta: 'ஒரே axle → *ஒரே speed*.' },
+    { at: 14.4, to: 16.8, en: 'So one wheel has to *slip*!', ta: 'அதனால ஒரு wheel *slip* ஆகியே தீரணும்!' },
+    { at: 17.0, to: 18.6, en: 'What about the *flanges*?', ta: 'அப்போ *flange* தான் காப்பாத்துதா?' },
+    { at: 18.6, to: 20.6, en: 'Only a *backup*. Rub them every curve and they *wear out*.', ta: 'அது வெறும் *backup*. ஒவ்வொரு curve-லயும் உரசினா *தேய்ஞ்சு போயிடும்*.' },
+    { at: 20.8, to: 22.9, en: 'The real trick: *cone-shaped* wheels.', ta: 'உண்மையான trick: *cone shape* wheels.' },
+    { at: 23.0, to: 25.2, en: 'On a curve, the wheelset slides *outward*…', ta: 'Curve-ல wheelset கொஞ்சம் *வெளியே* நகரும்…' },
+    { at: 25.2, to: 27.8, en: 'Outer wheel rolls on a *bigger* radius, inner on a *smaller* one.', ta: 'Outer wheel *பெரிய* radius-ல, inner wheel *சின்ன* radius-ல roll ஆகும்.' },
+    { at: 28.0, to: 31.5, en: 'Same speed, but the outer wheel covers *more distance*.', ta: 'ஒரே speed தான், ஆனா outer wheel *அதிக தூரம்* போகும்.' },
+    { at: 31.5, to: 34.9, en: 'So the wheelset *steers itself* around the curve!', ta: 'அதனால wheelset *தானே steer* ஆகி curve-ல திரும்புது!' },
+    { at: 35.0, to: 38.3, en: 'No steering wheel. Just *geometry*.', ta: 'Steering wheel இல்லை. வெறும் *geometry*.' },
+  ],
+  labels: [
+    { at: 8.0, to: 10.9, anchor: () => o.outerEnd, offset: [-70, 150], tone: 'accent', text: { en: 'OUTER RAIL', ta: 'OUTER RAIL' }, sub: (t) => (OUTER_LEN * prog(t, 8.0, 9.8)).toFixed(1) + ' m' },
+    { at: 8.0, to: 10.9, anchor: () => o.innerEnd, offset: [60, 110], tone: 'cool', text: { en: 'INNER RAIL', ta: 'INNER RAIL' }, sub: (t) => (INNER_LEN * prog(t, 8.0, 9.8)).toFixed(1) + ' m' },
+    { at: 11.3, to: 14.4, anchor: () => local(-0.35, 0.94, 0), offset: [-60, -230], tone: 'accent', text: { en: 'ONE SOLID AXLE', ta: 'ஒரே SOLID AXLE' } },
+    { at: 14.6, to: 16.9, anchor: () => local(HG + shiftAt(14.6), Y_RT, 0.05), offset: [-120, -260], tone: 'warn', big: true, text: { en: 'SLIP!', ta: 'SLIP!' }, sub: { en: 'noise · wear · wasted energy', ta: 'சத்தம் · தேய்மானம் · energy waste' } },
+    { at: 17.6, to: 20.5, anchor: () => local(HG - RAIL_HEAD / 2 - 0.005, Y_RT - 0.015, 0.0), offset: [-120, -300], tone: 'warn', text: { en: 'FLANGE', ta: 'FLANGE' }, sub: { en: 'emergency backup only', ta: 'emergency backup மட்டும்' } },
+    { at: 21.6, to: 25.0, anchor: () => local(HG + 0.03, Y_RT + 0.03, 0.42), offset: [-40, -330], tone: 'accent', text: { en: 'CONE', ta: 'CONE' }, sub: { en: 'taper exaggerated ×10', ta: 'taper ×10 பெரிதாக்கி' } },
+    { at: 23.4, to: 25.2, anchor: () => local(shiftAt(23.4) + 0.0, Y_RT + R + 0.0, 0), offset: [-170, -250], tone: 'accent', text: { en: 'SLIDES OUT →', ta: 'வெளியே நகரும் →' } },
+    { at: 25.3, to: 27.9, anchor: () => o.barOutMid, offset: [-40, -330], tone: 'accent', text: { en: 'BIG radius', ta: 'பெரிய radius' } },
+    { at: 25.3, to: 27.9, anchor: () => o.barInMid, offset: [40, -330], tone: 'cool', text: { en: 'small radius', ta: 'சின்ன radius' } },
+    { at: 31.6, to: 34.9, anchor: () => local(0, Y_RT + R + 0.5, 0), offset: [-140, -200], tone: 'ok', big: true, text: { en: 'NO SLIP ✓', ta: 'SLIP இல்லை ✓' } },
+  ],
+
+  setup(ctx) {
+    const { scene, mat } = ctx;
+    scene.fog = new THREE.Fog(0x0b1017, 45, 120);
+
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(160, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x121923, roughness: 1, metalness: 0 }));
+    ground.position.y = -0.005; ground.receiveShadow = true;
+    scene.add(ground);
+
+    // ballast bed (trapezoid lathed round the curve centre)
+    const ballast = new THREE.Mesh(new THREE.LatheGeometry([[RC + 2.1, 0], [RC + 1.5, BALLAST_TOP], [RC - 1.5, BALLAST_TOP], [RC - 2.1, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 360),
+      new THREE.MeshStandardMaterial({ color: 0x3b3a38, roughness: 1 }));
+    ballast.receiveShadow = true;
+    scene.add(ballast);
+
+    // sleepers
+    const nSl = Math.round((2 * Math.PI * RC) / 0.65);
+    const sleepers = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, SLEEPER_H, 0.24), mat.concrete(), nSl);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < nSl; i++) { ringFrame(dummy, (i / nSl) * Math.PI * 2, BALLAST_TOP + SLEEPER_H / 2); dummy.updateMatrix(); sleepers.setMatrixAt(i, dummy.matrix); }
+    sleepers.castShadow = sleepers.receiveShadow = true;
+    scene.add(sleepers);
+
+    // rails: rail cross-section lathed round the curve centre
+    const railProfile = [[-0.07, 0], [0.07, 0], [0.07, 0.012], [0.012, 0.03], [0.008, 0.12], [RAIL_HEAD / 2, 0.128], [RAIL_HEAD / 2, 0.162], [RAIL_HEAD / 2 - 0.006, RAIL_H], [-RAIL_HEAD / 2 + 0.006, RAIL_H], [-RAIL_HEAD / 2, 0.162], [-RAIL_HEAD / 2, 0.128], [-0.008, 0.12], [-0.012, 0.03], [-0.07, 0.012], [-0.07, 0]];
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xaab2bd, metalness: 0.9, roughness: 0.32 });
+    for (const rr of [RC - HG, RC + HG]) {
+      const rail = new THREE.Mesh(new THREE.LatheGeometry(railProfile.map(([d, y]) => new THREE.Vector2(rr + d, RAIL_BASE + y)), 720), railMat);
+      rail.castShadow = rail.receiveShadow = true;
+      scene.add(rail);
+    }
+
+    // glowing ribbons on the rail heads
+    o.arcOuter = makeRibbon(RC + HG, 0.42, Y_RT + 0.004, 0xffa31a); scene.add(o.arcOuter);
+    o.arcInner = makeRibbon(RC - HG, 0.42, Y_RT + 0.004, 0x38c8ff); scene.add(o.arcInner);
+    o.trailOuter = makeRibbon(RC + HG, 0.09, Y_RT + 0.003, 0xffa31a); scene.add(o.trailOuter);
+    o.trailInner = makeRibbon(RC - HG, 0.09, Y_RT + 0.003, 0x38c8ff); scene.add(o.trailInner);
+
+    // wheelsets
+    const wheelGeo = makeWheelGeometry();
+    o.frame = new THREE.Group(); scene.add(o.frame);
+    o.hero = makeWheelset(ctx, wheelGeo, mat.steel(), new THREE.MeshStandardMaterial({ color: 0x8d949e, metalness: 0.9, roughness: 0.3, emissive: 0xff7a00, emissiveIntensity: 0 }));
+    o.frame.add(o.hero.ws);
+
+    const ghostWheel = mat.steel(); ghostWheel.transparent = true;
+    const ghostAxle = mat.darkSteel(); ghostAxle.transparent = true;
+    o.ghostMats = [ghostWheel, ghostAxle];
+    o.others = [-2.0, -6.4, -8.4].map((d) => {
+      const f = new THREE.Group(); scene.add(f);
+      const w = makeWheelset(ctx, wheelGeo, ghostWheel, ghostAxle);
+      w.ws.position.y = Y_RT + R;
+      w.ws.traverse((m) => { if (m.isMesh && m.material !== ghostWheel) { m.material = m.material.clone(); m.material.transparent = true; o.ghostMats.push(m.material); } });
+      f.add(w.ws);
+      return { d, f, ...w };
+    });
+
+    // car body + bogies
+    o.car = new THREE.Group(); scene.add(o.car);
+    const bodyMat = mat.paint(0xe8edf3, 0.35); bodyMat.transparent = true;
+    const body = new THREE.Mesh(new RoundedBoxGeometry(2.8, 2.7, 10.5, 4, 0.3), bodyMat);
+    body.position.y = 2.85; body.castShadow = true;
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x2a3d55, metalness: 0.95, roughness: 0.08, transparent: true });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0x1f6fff, roughness: 0.4, transparent: true, emissive: 0x0a2a80, emissiveIntensity: 0.3 });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, toneMapped: false });
+    const parts = [];
+    for (const sx of [-1, 1]) {
+      const win1 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.85, 8.4), glassMat); win1.position.set(sx * 1.405, 3.25, -0.2); parts.push(win1);
+      const str = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 10.0), stripeMat); str.position.set(sx * 1.405, 2.55, 0); parts.push(str);
+      const hl = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), lightMat); hl.position.set(sx * 0.85, 2.2, 5.256); parts.push(hl);
+    }
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.0, 0.02), glassMat); wind.position.set(0, 3.3, 5.255); parts.push(wind);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry, 25), new THREE.LineBasicMaterial({ color: 0x5fd4ff, transparent: true, opacity: 0, toneMapped: false }));
+    edges.position.copy(body.position);
+    o.car.add(body, edges, ...parts);
+    o.carMats = [bodyMat, glassMat, stripeMat, lightMat];
+    o.edges = edges;
+    const bogieMat = mat.darkSteel(); bogieMat.transparent = true;
+    o.carMats.push(bogieMat);
+    o.bogies = [-1.0, -7.4].map((d) => {
+      const f = new THREE.Group(); scene.add(f);
+      for (const sx of [-1, 1]) { const sf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 3.1), bogieMat); sf.position.set(sx * 1.0, Y_RT + R, 0); sf.castShadow = true; f.add(sf); }
+      const bol = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.24, 0.5), bogieMat); bol.position.set(0, Y_RT + R + 0.2, 0); bol.castShadow = true; f.add(bol);
+      return { d, f };
+    });
+
+    // contact-radius bars and contact circles (children of the hero wheelset → follow its roll)
+    const barGeo = new THREE.CylinderGeometry(0.014, 0.014, 1, 12).translate(0, -0.5, 0);
+    const mkBar = (color) => { const b = new THREE.Mesh(barGeo, ctx.mat.glow(color)); b.material.depthTest = false; b.renderOrder = 10; o.hero.ws.add(b); return b; };
+    o.barOut = mkBar(0xffa31a); o.barIn = mkBar(0x38c8ff);
+    const mkRing = (color) => { const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 10, 96), ctx.mat.glow(color)); r.rotation.y = Math.PI / 2; o.hero.ws.add(r); return r; };
+    o.ringOut = mkRing(0xffa31a); o.ringIn = mkRing(0x38c8ff);
+    o.barOutMid = new THREE.Vector3(); o.barInMid = new THREE.Vector3();
+
+    // sparks + hot spot
+    const dot = softDot();
+    o.sparks = makeSparks(dot); o.frame.add(o.sparks);
+    o.hot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    o.frame.add(o.hot);
+
+    o.outerEnd = new THREE.Vector3(); o.innerEnd = new THREE.Vector3();
+  },
+
+  update(t, ctx) {
+    const s = S(t), th = thetaAt(s);
+    ringFrame(o.frame, th);
+    o.frame.updateMatrixWorld();
+
+    // hero wheelset: lateral shift, roll from unequal contact radii, spin from distance
+    const cone = coneAt(t), shift = shiftAt(t), k = K_TAPER * cone;
+    const rOut = R + k * shift, rIn = R - k * shift;
+    const ws = o.hero.ws;
+    ws.position.set(shift, Y_RT + (rOut + rIn) / 2, 0);
+    ws.rotation.z = Math.atan2(rOut - rIn, 2 * HG);
+    o.hero.spinner.rotation.x = s / R;
+    o.hero.wheels.forEach((w) => { w.morphTargetInfluences[0] = cone; });
+
+    // emphasis: glowing axle, then glowing rotation markers
+    o.hero.axle.material.emissiveIntensity = 1.4 * win(t, 11.2, 13.4, 0.3);
+    o.hero.markMat.emissiveIntensity = 0.4 + 2.5 * win(t, 13.2, 14.6, 0.2);
+
+    // other wheelsets + car body (x-ray in and out)
+    const cv = carVis(t), ov = otherWheelsVis(t);
+    o.others.forEach((w) => {
+      ringFrame(w.f, thetaAt(s + w.d));
+      w.spinner.rotation.x = (s + w.d) / R;
+      w.wheels.forEach((m) => { m.morphTargetInfluences[0] = cone; });
+      w.f.visible = ov > 0.01;
+    });
+    o.ghostMats.forEach((m) => { m.opacity = ov; m.depthWrite = ov > 0.98; });
+    ringFrame(o.car, thetaAt(s - 4.2));
+    o.bogies.forEach((b) => ringFrame(b.f, thetaAt(s + b.d)));
+    o.car.visible = cv > 0.01 || o.edges.material.opacity > 0.01;
+    o.carMats.forEach((m) => { m.opacity = cv; m.depthWrite = cv > 0.98; });
+    o.car.children.forEach((c) => { if (c !== o.edges) c.castShadow = cv > 0.5; });
+    o.bogies.forEach((b) => { b.f.visible = cv > 0.01; });
+    o.edges.material.opacity = 0.9 * Math.max(win(t, 3.4, 5.9, 0.5), win(t, 34.5, 37.2, 0.5));
+
+    // "outer rail is longer": ribbons over a 90° arc ahead of the wheelset
+    const pArc = prog(t, 8.0, 9.8), arcVis = win(t, 7.6, 11.2, 0.4);
+    o.arcOuter.setArc(th, th + ARC * pArc); o.arcInner.setArc(th, th + ARC * pArc);
+    o.arcOuter.material.opacity = o.arcInner.material.opacity = 0.85 * arcVis;
+    const end = th + ARC * Math.max(pArc, 0.02);
+    o.outerEnd.set((RC + HG) * Math.cos(end), Y_RT, (RC + HG) * Math.sin(end));
+    o.innerEnd.set((RC - HG) * Math.cos(end), Y_RT, (RC - HG) * Math.sin(end));
+
+    // result beat: trails behind the wheels show the distance each wheel covers
+    const trailStart = thetaAt(S(28.6));
+    const trailVis = win(t, 28.6, 35.4, 0.5);
+    o.trailOuter.setArc(trailStart, Math.max(trailStart, th)); o.trailInner.setArc(trailStart, Math.max(trailStart, th));
+    o.trailOuter.material.opacity = o.trailInner.material.opacity = 0.9 * trailVis;
+
+    // contact radius bars (front view) and contact circles (result)
+    const barVis = win(t, 25.2, 28.0, 0.3), grow = prog(t, 25.2, 25.9);
+    [[o.barOut, HG - shift, rOut, o.barOutMid], [o.barIn, -HG - shift, rIn, o.barInMid]].forEach(([b, x, r, mid]) => {
+      b.position.set(x, 0, 0); b.scale.set(1, Math.max(0.001, r * grow), 1);
+      b.material.opacity = barVis; b.visible = barVis > 0.01;
+      mid.copy(ws.localToWorld(V(x, -r * 0.5, 0)));
+    });
+    const ringVis = win(t, 28.4, 35.2, 0.4);
+    [[o.ringOut, HG - shift, rOut], [o.ringIn, -HG - shift, rIn]].forEach(([ring, x, r]) => {
+      ring.position.set(x, 0, 0); ring.scale.setScalar(r + 0.006);
+      ring.material.opacity = ringVis; ring.visible = ringVis > 0.01;
+    });
+
+    // sparks: slipping outer wheel, then flange rubbing the rail
+    const sStr = slipFx(t), fStr = flangeFx(t);
+    if (sStr >= fStr) o.sparks.update(t, V(HG + shift, Y_RT + 0.01, 0.06), sStr, [0.3, 0, 0]);
+    else o.sparks.update(t, V(HG - RAIL_HEAD / 2 - 0.004, Y_RT - 0.01, 0.12), fStr, [-0.4, 0, 0]);
+    const hotStr = Math.max(sStr, fStr);
+    o.hot.visible = hotStr > 0.01;
+    o.hot.position.copy(sStr >= fStr ? V(HG + shift, Y_RT + 0.01, 0.05) : V(HG - RAIL_HEAD / 2, Y_RT - 0.01, 0.1));
+    o.hot.scale.setScalar(0.22 * hotStr * (1 + 0.25 * Math.sin(t * 40)));
+    o.hot.material.opacity = hotStr;
+
+    // camera, in the hero wheelset's track frame
+    const pos = keys(t, camKeys.map(([tt, p]) => [tt, p]));
+    const look = keys(t, camKeys.map(([tt, , l]) => [tt, l]));
+    const fov = keys(t, camKeys.map(([tt, , , f]) => [tt, f]));
+    const pw = o.frame.localToWorld(V(...pos)), lw = o.frame.localToWorld(V(...look));
+    ctx.cam(pw.toArray(), lw.toArray(), fov);
+
+    // key light follows the action so shadows stay crisp
+    const c = o.frame.position;
+    ctx.key.position.set(c.x + 5, 13, c.z + 7);
+    ctx.key.target.position.copy(c);
+    ctx.key.target.updateMatrixWorld();
+  },
+});
+</script>
+</body>
+</html>

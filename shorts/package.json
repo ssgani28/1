@@ -1,0 +1,17 @@
+{
+  "name": "shorts-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3D animated YouTube Shorts, written as HTML pages and rendered to 1080x1920 MP4.",
+  "type": "module",
+  "scripts": {
+    "preview": "node tools/serve.mjs",
+    "render": "node tools/render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.1.0",
+    "@fontsource/jetbrains-mono": "5.1.0",
+    "@fontsource/noto-sans-tamil": "5.1.0",
+    "three": "0.160.0"
+  }
+}

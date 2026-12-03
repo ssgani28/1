@@ -8,12 +8,12 @@
  *   node tools/render.mjs episodes/001-how-trains-turn --stills 0,6,12,20   # PNG checks only
  *   node tools/render.mjs episodes/001-how-trains-turn --from 10 --to 14    # quick partial clip
  *
- * Audio (optional), in the episode folder:
- *   voice.mp3 / voice.ta.mp3      one continuous narration track, starts at 0 s
- *   voice/13.1.mp3, voice/23.1-compressor.mp3 …   one clip per line; the number in the
- *                                 file name is the start time in seconds (voice.ta/ for Tamil)
- *   music.mp3                     background music, looped and kept under the voice
+ * Audio (optional), in the episode folder — see tools/audio.mjs:
+ *   voice/13.1-xx.m4a …   one clip per line (made by tools/voice.mjs); voice.ta/ for Tamil
+ *   voice.mp3             one continuous narration track from 0 s (voice.ta.mp3 for Tamil)
+ *   music.mp3             background music, looped and kept under the voice
  * Without audio a silent track is added (some apps reject video with no audio stream).
+ * To change only the audio of a finished video, use tools/mix.mjs (no re-render).
  *
  * The page's CDN imports (three.js) and Google Fonts are served from node_modules,
  * so rendering works offline and always uses the pinned versions.
@@ -24,6 +24,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { buildAudio } from './audio.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NM = path.join(ROOT, 'node_modules');
@@ -104,14 +105,6 @@ async function openPage(lang, t) {
   return { page, info };
 }
 
-function findAudio(name, lang) {
-  for (const n of [`${name}.${lang}`, name]) for (const ext of ['.mp3', '.m4a', '.wav', '.aac']) {
-    const f = path.join(epDir, n + ext);
-    if (fs.existsSync(f)) return f;
-  }
-  return null;
-}
-
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 for (const lang of langs) {
@@ -134,30 +127,12 @@ for (const lang of langs) {
   const partial = from > 0 || to < info.duration;
   const outFile = path.join(outDir, `${epName}.${lang}${partial ? `.${from}-${to}` : ''}.mp4`);
 
-  const voice = findAudio('voice', lang), music = findAudio('music', lang);
-  const cueDir = [`voice.${lang}`, 'voice'].map((d) => path.join(epDir, d)).find((d) => fs.existsSync(d) && fs.statSync(d).isDirectory());
-  const cues = cueDir ? fs.readdirSync(cueDir).filter((f) => /^\d+(\.\d+)?[^/]*\.(mp3|m4a|wav|aac)$/i.test(f)).map((f) => ({ file: path.join(cueDir, f), at: parseFloat(f) })).filter((c) => c.at >= from && c.at < to) : [];
   const args = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];
   const dur = (to - from).toFixed(3);
-  let filter, amap;
-  if (voice || music || cues.length) {
-    const parts = [], ins = [];
-    let idx = 1;
-    if (voice) { args.push('-ss', String(from), '-i', voice); parts.push(`[${idx}:a]volume=1.0,apad[v]`); ins.push('[v]'); idx++; }
-    cues.forEach((c, i) => {
-      const ms = Math.round((c.at - from) * 1000);
-      args.push('-i', c.file); parts.push(`[${idx}:a]aresample=48000,adelay=${ms}|${ms},apad[c${i}]`); ins.push(`[c${i}]`); idx++;
-    });
-    if (cues.length) console.log(`voice cues: ${cues.map((c) => c.at + 's').join(', ')}`);
-    const hasVoice = voice || cues.length;
-    if (music) { args.push('-ss', String(from), '-stream_loop', '-1', '-i', music); parts.push(`[${idx}:a]volume=${hasVoice ? 0.16 : 0.6}[m]`); ins.push('[m]'); idx++; }
-    filter = parts.join(';') + `;${ins.join('')}amix=inputs=${ins.length}:normalize=0,atrim=0:${dur},afade=t=out:st=${Math.max(0, dur - 1.2)}:d=1.2[a]`;
-    amap = '[a]';
-    console.log(`audio: ${[voice, music].filter(Boolean).map((f) => path.basename(f)).join(' + ')}`);
-  } else {
-    args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
-    amap = '1:a';
-  }
+  const audio = buildAudio(epDir, lang, from, to, 1);
+  args.push(...audio.args);
+  const filter = audio.filter, amap = audio.map;
+  console.log(`audio: ${audio.summary}`);
   if (filter) args.push('-filter_complex', filter);
   args.push('-map', '0:v', '-map', amap, '-t', dur,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', crf, '-pix_fmt', 'yuv420p', '-r', String(fps),

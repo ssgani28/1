@@ -1,0 +1,24 @@
+{
+  "_help": "Spoken lines for tools/voice.mjs. 'at'/'to' = caption slot in seconds. Text is what the voice says.",
+  "en": {
+    "lines": [
+      { "at": 0.2,  "to": 2.6,  "text": "Ever wondered how an air conditioner makes your room cool?" },
+      { "at": 2.6,  "to": 5.0,  "text": "Surprisingly, it doesn't actually create cold air!" },
+      { "at": 5.2,  "to": 8.3,  "text": "An air conditioner uses four main components:" },
+      { "at": 8.3,  "to": 12.9, "text": "the evaporator, compressor, condenser, and expansion valve." },
+      { "at": 13.1, "to": 16.2, "text": "First, warm room air passes over the cold evaporator coil." },
+      { "at": 16.2, "to": 19.6, "text": "The refrigerant absorbs heat from the air," },
+      { "at": 19.6, "to": 22.9, "text": "sending cooler air back into your room." },
+      { "at": 23.1, "to": 27.2, "text": "Next, the compressor squeezes the refrigerant vapour," },
+      { "at": 27.2, "to": 31.9, "text": "increasing its pressure and temperature." },
+      { "at": 32.1, "to": 36.6, "text": "The hot refrigerant releases its heat through the outdoor condenser coil," },
+      { "at": 36.6, "to": 41.9, "text": "and the outdoor fan pushes that heat outside." },
+      { "at": 42.1, "to": 45.6, "text": "Then, the expansion valve reduces the refrigerant pressure," },
+      { "at": 45.6, "to": 48.9, "text": "preparing it to absorb heat again." },
+      { "at": 49.1, "to": 52.4, "text": "And the cycle repeats continuously," },
+      { "at": 52.4, "to": 55.3, "text": "transferring heat from inside your room to the outside." },
+      { "at": 55.3, "to": 57.0, "text": "That's how your AC keeps you cool!" },
+      { "at": 57.2, "to": 59.2, "text": "Now you know how an AC works!" }
+    ]
+  }
+}

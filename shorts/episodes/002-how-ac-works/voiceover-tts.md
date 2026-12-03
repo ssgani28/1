@@ -4,6 +4,10 @@ Good en-IN voices to try: Google Cloud TTS `en-IN-Neural2-A` (female) / `en-IN-N
 Azure `en-IN-NeerjaNeural` / `en-IN-PrabhatNeural`, or ElevenLabs with an Indian English voice.
 Speaking rate ≈ 1.05–1.1 so each line fits its slot.
 
+**Automatic:** the same lines are in `voice-lines.json`. Run `node tools/voice.mjs episodes/002-how-ac-works`
+then `node tools/mix.mjs episodes/002-how-ac-works` (Google Cloud TTS key needed, see the README).
+The options below are for other TTS services or your own recording.
+
 ## Option A — one clip per line (recommended, auto-synced)
 
 Save each clip into `episodes/002-how-ac-works/voice/` with the file name shown.

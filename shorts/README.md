@@ -26,19 +26,35 @@ npm run render -- episodes/001-how-trains-turn --lang both
 npm run render -- episodes/002-how-ac-works --from 23 --to 32       # one scene, quick check
 npm run render -- episodes/002-how-ac-works --stills 5,18,29,45     # PNG frames to review
 node tools/bundle.mjs episodes/002-how-ac-works             # single-file HTML → dist/
+node tools/voice.mjs episodes/001-how-trains-turn --lang both       # TTS voiceover clips (Google Cloud TTS)
+node tools/mix.mjs episodes/001-how-trains-turn --lang both         # put the audio on videos/*.mp4 (seconds)
 ```
 
 ## Adding a voiceover
 
-Put audio in the episode folder and render again:
+**Text-to-speech (automatic).** Each episode has `voice-lines.json`: the spoken lines with their caption slots
+(`en`, and `ta` for Tamil). Then:
 
-- `voice/<start-seconds>-<anything>.mp3`: one clip per line. For example, `voice/13.1-evaporator.mp3` starts at 13.1 s.
-  This is the easiest way to keep TTS in sync, because each line lands on its caption.
+```bash
+node tools/voice.mjs episodes/<episode> --lang both   # Google Cloud TTS → voice/ and voice.ta/ clips
+node tools/mix.mjs episodes/<episode> --lang both     # new soundtrack on videos/<episode>.<lang>.mp4, no re-render
+```
+
+`voice.mjs` starts each clip on its caption, speeds a clip up slightly (max 1.25×) only if it would run into the
+next caption, and prints a timing table so you can shorten any line that still doesn't fit. Default voices are
+`en-IN-Chirp3-HD-Charon` and `ta-IN-Chirp3-HD-Charon`; change them per episode with `"voice"` in the JSON or `--voice`,
+and list the options with `node tools/voice.mjs --voices en-IN`.
+The API key comes from a network secret in the Claude Code cloud environment (host `texttospeech.googleapis.com`,
+header `X-Goog-Api-Key`), or from the `GOOGLE_TTS_API_KEY` environment variable on your own computer.
+
+**Your own recording.** Put audio in the episode folder and run `mix.mjs` (or render again):
+
+- `voice/<start-seconds>-<anything>.m4a|mp3|wav`: one clip per line. For example, `voice/13.1-evaporator.mp3` starts at 13.1 s.
+  `voice.ta/` is the same for Tamil. Clips in `voice/` are only used for the English video.
 - or `voice.mp3`: one continuous track (`voice.ta.mp3` for Tamil).
 - `music.mp3` (optional): looped under the voice at low volume.
 
-Each episode folder has `narration.md` (timed script and upload text). The AC episode also has
-`voiceover-tts.md`, with en-IN TTS voices, per-line file names and an SSML version.
+The mix is loudness-normalised to about −15 LUFS, which suits Shorts.
 
 ## Episodes
 
@@ -57,6 +73,9 @@ engine/shorts.js    runtime: 9:16 stage, timeline, captions, 3D-anchored labels,
 engine/shorts.css   look of captions, labels, chips, outro
 episodes/NNN-slug/index.html   the episode: scene setup() + update(t) + captions + labels
 tools/render.mjs    Playwright → JPEG frames → ffmpeg
+tools/voice.mjs     voice-lines.json → Google TTS clips timed to the captions
+tools/mix.mjs       soundtrack onto a finished MP4 (video stream copied)
+tools/audio.mjs     shared soundtrack builder (voice clips, voice.mp3, music.mp3, loudness)
 tools/bundle.mjs    inline engine → single HTML file
 ```
 
@@ -76,5 +95,6 @@ The YouTube title, channel row and buttons cover the rest. Press **G** in previe
 1. Pick today's topic from `CALENDAR.md`.
 2. In Claude Code: `/new-short <topic>`. Claude writes the episode, renders stills, fixes the
    framing and renders the MP4.
-3. Add your voice (record it, or TTS into `voice/`) and re-render.
+3. Voice: `node tools/voice.mjs episodes/<episode> --lang both`, then `node tools/mix.mjs episodes/<episode> --lang both`
+   (or record your own clips into `voice/`).
 4. Upload as a Short with the title, description and hashtags from `narration.md`. Schedule it in YouTube Studio.

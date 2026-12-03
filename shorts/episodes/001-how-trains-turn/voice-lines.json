@@ -1,0 +1,41 @@
+{
+  "_help": "Spoken lines for tools/voice.mjs. 'at'/'to' = caption slot in seconds. Text is what the voice says (numbers and English words written so the TTS voice reads them naturally).",
+  "en": {
+    "lines": [
+      { "at": 0.3,  "to": 3.4,  "text": "A train has no steering wheel. So how does it turn?" },
+      { "at": 3.6,  "to": 5.9,  "text": "The secret is in the wheels." },
+      { "at": 6.2,  "to": 10.9, "text": "On a curve, the outer rail is 2.4 metres longer, on a 90-degree turn." },
+      { "at": 11.0, "to": 13.2, "text": "But both wheels are fixed to one solid axle." },
+      { "at": 13.2, "to": 14.4, "text": "Same axle, same speed." },
+      { "at": 14.4, "to": 16.8, "text": "So one wheel has to slip!" },
+      { "at": 17.0, "to": 18.6, "text": "What about the flanges?" },
+      { "at": 18.6, "to": 20.6, "text": "Only a backup. They'd wear out fast." },
+      { "at": 20.8, "to": 22.9, "text": "The real trick: cone-shaped wheels." },
+      { "at": 23.0, "to": 25.2, "text": "On a curve, the wheelset slides outward." },
+      { "at": 25.2, "to": 27.8, "text": "Outer wheel: bigger radius. Inner wheel: smaller." },
+      { "at": 28.0, "to": 31.5, "text": "Same speed, but the outer wheel covers more distance." },
+      { "at": 31.5, "to": 34.9, "text": "So the wheelset steers itself around the curve!" },
+      { "at": 35.0, "to": 38.3, "text": "No steering wheel. Just geometry." },
+      { "at": 38.6, "to": 40.4, "text": "Follow for more!" }
+    ]
+  },
+  "ta": {
+    "lines": [
+      { "at": 0.3,  "to": 3.4,  "text": "ட்ரெயினுக்கு ஸ்டீயரிங் வீல் இல்லை. அப்போ எப்படி டர்ன் ஆகுது?" },
+      { "at": 3.6,  "to": 5.9,  "text": "ரகசியம் வீல்ல தான் இருக்கு." },
+      { "at": 6.2,  "to": 10.9, "text": "கர்வ்ல அவுட்டர் ரெயில், தொண்ணூறு டிகிரி டர்ன்ல, ரெண்டு புள்ளி நாலு மீட்டர் அதிக நீளம்." },
+      { "at": 11.0, "to": 13.2, "text": "ஆனா ரெண்டு வீலும் ஒரே சாலிட் ஆக்சில்ல இருக்கு." },
+      { "at": 13.2, "to": 14.4, "text": "ஒரே ஆக்சில், ஒரே ஸ்பீடு." },
+      { "at": 14.4, "to": 16.8, "text": "அதனால ஒரு வீல் ஸ்லிப் ஆகியே தீரணும்!" },
+      { "at": 17.0, "to": 18.6, "text": "அப்போ ஃபிளேஞ்ச் தான் காப்பாத்துதா?" },
+      { "at": 18.6, "to": 20.6, "text": "அது வெறும் பேக்கப். சீக்கிரம் தேய்ஞ்சு போயிடும்." },
+      { "at": 20.8, "to": 22.9, "text": "உண்மையான ட்ரிக்: கோன் ஷேப் வீல்ஸ்." },
+      { "at": 23.0, "to": 25.2, "text": "கர்வ்ல வீல்செட் கொஞ்சம் வெளியே நகரும்." },
+      { "at": 25.2, "to": 27.8, "text": "அவுட்டர் வீல் பெரிய ரேடியஸ், இன்னர் வீல் சின்ன ரேடியஸ்." },
+      { "at": 28.0, "to": 31.5, "text": "ஒரே ஸ்பீடு தான், ஆனா அவுட்டர் வீல் அதிக தூரம் போகும்." },
+      { "at": 31.5, "to": 34.9, "text": "அதனால வீல்செட் தானே ஸ்டீர் ஆகி கர்வ்ல திரும்புது!" },
+      { "at": 35.0, "to": 38.3, "text": "ஸ்டீயரிங் வீல் இல்லை. வெறும் ஜியோமெட்ரி." },
+      { "at": 38.6, "to": 40.4, "text": "ஃபாலோ பண்ணுங்க!" }
+    ]
+  }
+}

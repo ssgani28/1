@@ -23,6 +23,10 @@ Build one vertical (1080×1920) 3D explainer with the engine in `shorts/engine/`
 - Look: dark studio, PBR materials from `ctx.mat`, `RoomEnvironment` reflections, glow (`ctx.mat.glow`) only for
   flows, forces and highlights. Prefer real shapes (LatheGeometry, ExtrudeGeometry, TubeGeometry along paths) over plain boxes.
 - Add Tamil (`ta`) captions too if the channel is bilingual (see `engine/brand.js`).
+- Write `voice-lines.json` next to `index.html`: `{ "en": { "lines": [{ "at", "to", "text" }] }, "ta": {…} }`, one spoken
+  line per caption slot (merge slots that are too short to say). Write numbers the way they should be spoken.
+  For Tamil, write English words in Tamil script (ட்ரெயின், ஸ்டீயரிங் வீல்) so the ta-IN voice pronounces them naturally.
+  Aim for ≤ 3 words per second of slot.
 
 ## 3. Review frames, then fix
 ```bash
@@ -33,11 +37,14 @@ Look at every still. Check that the subject is framed between the title (top ~45
 that labels don't overlap captions or each other, that nothing important is cut off, and that the text reads well.
 Repeat until clean.
 
-## 4. Render and deliver
+## 4. Voice, render and deliver
 ```bash
-node tools/render.mjs episodes/NNN-slug --lang en      # or --lang both
+node tools/voice.mjs episodes/NNN-slug --lang both     # Google TTS clips; fix any line the table flags ⚠, re-run
+node tools/render.mjs episodes/NNN-slug --lang en      # or --lang both (picks up voice/ and voice.ta/)
 node tools/bundle.mjs episodes/NNN-slug                # single-file HTML in dist/
 cp out/NNN-slug.en.mp4 videos/
 ```
 Write `episodes/NNN-slug/narration.md` (timed script, YouTube title, description, hashtags).
-Send the MP4 to the user, tick the row in `CALENDAR.md`, commit and push.
+To change only the audio of a finished video: `node tools/mix.mjs episodes/NNN-slug --lang both` (seconds, no re-render).
+Check the audio landed: `ffmpeg -i videos/NNN-slug.en.mp4 -af silencedetect=n=-40dB:d=0.4 -f null -` should show speech
+starting near each caption. Send the MP4 to the user, tick the row in `CALENDAR.md`, commit and push.
